@@ -1,0 +1,47 @@
+services:
+  servego:
+    image: servego:local
+    build: .
+    restart: unless-stopped
+    user: "10001:10001"
+    ports:
+      - "127.0.0.1:18880:8080"
+    environment:
+      SERVEGO_LISTEN: "0.0.0.0:8080"
+      SERVEGO_ORIGIN: ${SERVEGO_ORIGIN:?Copy .env.example to .env and configure the HTTPS origin}
+      SERVEGO_TIMEZONE: ${SERVEGO_TIMEZONE:-Asia/Singapore}
+      SERVEGO_DATA_DIR: /data
+      SERVEGO_KEY_FILE: /keys/master.key
+      SERVEGO_BACKUP_PASSWORD_FILE: ${SERVEGO_BACKUP_PASSWORD_FILE:-}
+      SERVEGO_TRUSTED_PROXIES: ${SERVEGO_TRUSTED_PROXIES:-}
+    volumes:
+      - ${SERVEGO_DATA_PATH:-./data}:/data
+      - ${SERVEGO_KEYS_PATH:-./secrets}:/keys:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  init:
+    profiles: [setup]
+    image: servego:local
+    build: .
+    user: "0:0"
+    command: ["init", "--data-dir", "/data", "--key-file", "/keys/master.key", "--owner", "10001"]
+    volumes:
+      - ${SERVEGO_DATA_PATH:-./data}:/data
+      - ${SERVEGO_KEYS_PATH:-./secrets}:/keys

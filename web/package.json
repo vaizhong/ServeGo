@@ -1,0 +1,24 @@
+{
+  "name": "servego-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "check": "vue-tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.89.0",
+    "papaparse": "5.7.2",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@types/papaparse": "5.5.3",
+    "@vitejs/plugin-vue": "6.1.1",
+    "typescript": "~5.9.3",
+    "vite": "8.4.2",
+    "vue-tsc": "3.4.1"
+  }
+}

@@ -1,0 +1,62 @@
+name: Checks
+
+on:
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: go build -trimpath -o "$RUNNER_TEMP/servego" ./cmd/servego
+      - name: Check changed components
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changes="$RUNNER_TEMP/files"
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            git ls-files > "$changes"
+          else
+            git diff --no-renames --name-only "$BASE" HEAD > "$changes"
+          fi
+          if grep -Eq '^(web/|examples/servers\.csv$)' "$changes"; then
+            npm test --prefix web
+          fi
+          if grep -Eq '^(go\.(mod|sum)|web/package(-lock)?\.json|scripts/notices\.mjs|THIRD_PARTY_NOTICES\.txt)$' "$changes"; then
+            go mod download
+            node scripts/notices.mjs
+            git diff --exit-code -- THIRD_PARTY_NOTICES.txt
+          fi
+          if grep -Eq '^(cmd/|internal/|go\.(mod|sum)$)' "$changes"; then
+            mapfile -t packages < <(awk -F/ '/^(cmd|internal)\// {print "./"$1"/"$2}' "$changes" | sort -u)
+            go test ./internal/httpapi "${packages[@]}"
+          fi
+          if grep -Eq '^(Dockerfile|\.dockerignore|compose.yaml|\.env.example)$' "$changes"; then
+            docker compose --env-file .env.example --profile setup config --quiet
+            docker build -t servego:check .
+          fi

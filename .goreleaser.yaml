@@ -1,0 +1,50 @@
+version: 2
+project_name: servego
+
+builds:
+  - main: ./cmd/servego
+    binary: servego
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    flags: [-trimpath, -buildvcs=false]
+    ldflags:
+      - "-s -w -X main.version=v{{ .Version }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "servego_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - THIRD_PARTY_NOTICES.txt
+      - README.md
+      - README.en.md
+      - CHANGELOG.md
+      - SECURITY.md
+      - CONTRIBUTING.md
+      - docs/*.md
+      - docs/images/*.png
+      - examples/servers.csv
+      - web/public/servego.svg
+
+source:
+  enabled: true
+  format: zip
+  name_template: "servego_{{ .Version }}_source"
+
+checksum:
+  name_template: SHA256SUMS
+  algorithm: sha256
+
+changelog:
+  disable: true
+
+release:
+  disable: true

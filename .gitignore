@@ -1,0 +1,33 @@
+# Runtime state and exported inventories
+.local/
+data/
+secrets/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.sgb
+*.key
+*.pem
+*.log
+*.pid
+*.csv
+*.ics
+!examples/servers.csv
+.env
+.env.*
+!.env.example
+
+# Local builds and tooling
+node_modules/
+dist/
+*.tsbuildinfo
+/servego
+*.exe
+*.test
+coverage.out
+.DS_Store
+.idea/
+.vscode/

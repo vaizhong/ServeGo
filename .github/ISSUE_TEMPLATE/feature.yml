@@ -1,0 +1,22 @@
+name: 功能建议 · Feature request
+description: 描述管理 VPS 时遇到的实际问题。Share a VPS management task that needs improvement.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前如何操作，困难在哪里？ / Current workflow and problem
+      description: 请用虚构数据举例。Use synthetic examples only.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 如何判断问题已解决？ / What outcome would solve it?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 数据与部署影响 / Data and deployment impact
+      description: 是否会引入新的外部服务、凭据、数据库迁移或网络访问？

@@ -1,0 +1,29 @@
+name: 缺陷报告 · Bug report
+description: 描述可复现的问题，使用虚构数据。Describe a reproducible issue using synthetic data.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        安全问题请按 SECURITY.md 私下报告。不要上传真实 IP、密钥、初始化码、Cookie、Webhook 地址、数据库或导出文件。
+        For vulnerabilities, use SECURITY.md. Remove all real addresses, secrets, cookies, databases and exports.
+  - type: input
+    id: environment
+    attributes:
+      label: 版本与环境 / Version and environment
+      description: servego version、部署方式、系统、浏览器。日期问题请附服务时区。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 能否在 servego demo 中复现？
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 期望结果与实际结果 / Expected and actual results
+    validations:
+      required: true
