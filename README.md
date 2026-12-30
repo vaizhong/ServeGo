@@ -1,29 +1,183 @@
 <p align="center">
-  <img src="web/public/servego.svg" width="68" alt="ServeGo" />
+  <img src="web/public/servego.svg" width="68" height="68" alt="ServeGo" />
 </p>
 
 <h1 align="center">ServeGo</h1>
 
-<p align="center">个人自托管的 VPS 资产与续费台账</p>
+<p align="center"><strong>个人自托管的 VPS 资产与续费台账</strong></p>
+
 <p align="center">
-  <a href="README.en.md">English</a> ·
-  <a href="docs/transfer.md">表格迁移</a> ·
-  <a href="docs/deployment.md">部署与恢复</a> ·
-  <a href="CONTRIBUTING.md">参与开发</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="https://github.com/vaizhong/ServeGo/releases"><img alt="版本列表（含预发布版）" src="https://img.shields.io/github/v/release/vaizhong/ServeGo?include_prereleases&amp;label=release&amp;color=0B625C&amp;logo=github" /></a>
+  <a href="https://github.com/vaizhong/ServeGo/actions/workflows/checks.yml"><img alt="主分支构建和测试" src="https://github.com/vaizhong/ServeGo/actions/workflows/checks.yml/badge.svg?branch=main" /></a>
+  <a href="https://github.com/vaizhong/ServeGo/blob/main/go.mod"><img alt="Go 版本" src="https://img.shields.io/github/go-mod/go-version/vaizhong/ServeGo?logo=go&amp;logoColor=white&amp;color=007D9C" /></a>
+  <a href="#docker"><img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2563EB?logo=docker&amp;logoColor=white" /></a>
+  <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/github/license/vaizhong/ServeGo?color=0B625C" /></a>
 </p>
 
-一台机器 28 日付款，次月 1 日才到期。ServeGo 分开记录这两个日期，把最近一次实际付款放在旁边，方便你核对服务商账单。适合一个人管理几台到几十台分散在不同服务商的 VPS。
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a><br />
+  <a href="#download">下载</a> ·
+  <a href="#demo">试用</a> ·
+  <a href="#docker">Docker 一键部署</a> ·
+  <a href="#guides">文档</a>
+</p>
 
-Go 单文件，内嵌 Vue 3 界面，SQLite 本地存储。无需在受管机器安装探针，无需服务商 API 密钥。当前界面为简体中文。
+28 日要付款，服务到次月 1 日才结束。ServeGo 分开记录这两个日期，并显示最近一次实付，方便你在同一页面核对多家服务商的账单。
 
-![ServeGo 试用实例，资产表按日期排序，下方按原币汇总成本](docs/images/inventory.png)
+一个 Go 程序内置 Vue 3 中文界面，数据保存在本机 SQLite。无需安装探针或提供服务商 API 密钥。
 
-## 先试用，后建账
+<picture>
+  <source media="(max-width: 520px)" srcset="docs/images/mobile.png" />
+  <img src="docs/images/inventory.png" alt="ServeGo 资产清单，按日期显示每台 VPS 的费用和待办" />
+</picture>
 
-**已有可执行文件**时，在解压目录打开终端，Linux 与 macOS 执行 `./servego demo`，Windows PowerShell 执行 `.\servego.exe demo`。
+<a name="download"></a>
 
-**从源码试用**时，需要 Go 1.26.12 或兼容的新版本、Node.js 22.12+ 和 npm。在源码根目录执行以下三条命令。
+## 各平台下载
+
+[v0.1.0-rc.1 · 预发布版](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.1) · [源码与 Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/SHA256SUMS) · [全部版本](https://github.com/vaizhong/ServeGo/releases)
+
+| 平台 | x64 | ARM64 |
+| --- | --- | --- |
+| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_windows_amd64.zip) | — |
+| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_linux_arm64.tar.gz) |
+| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_darwin_arm64.tar.gz) |
+
+各平台包内含可执行文件、示例 CSV 和使用手册。解压前请[核对 SHA-256](docs/releasing.md)。程序尚未签名，macOS 包未做公证或实机验证。
+
+<a name="demo"></a>
+
+## 本机试用
+
+解压后，在程序所在目录打开终端。Windows PowerShell 运行 `.\servego.exe demo`，Linux 和 macOS 运行 `./servego demo`。
+
+打开 <http://127.0.0.1:18881>，用 `demo` 和终端中的随机临时密码登录。端口占用时，在命令末尾加 `--port 18882` 并改用新端口访问。
+
+1. 在「续费提醒」找到 `edge-tokyo`，对照上次实付、付款日和到期日。点「登记付款 → 顺延一个账期」，核对新日期后保存。
+2. 在「服务器资产 → 导入 / 导出」选择包内的 [examples/servers.csv](examples/servers.csv)，预览三台机器。确认后再导入一次，查看重复行提示。
+3. 在「费用与账单」按币种核对预算和实付，或到「续费提醒」导出一次性 `.ics` 日历快照。
+
+**试用数据仅保存在内存中。** 按 `Ctrl+C` 退出，7 台示例机器、5 笔示例付款和你的更改都会清空。试用不读取正式库，禁用凭据写入、外部通知配置、加密备份和改密。请使用虚构信息，下载的文件会保留在设备上。
+
+<a name="docker"></a>
+
+## Docker 一键部署
+
+**首次安装**会在本机从 `v0.1.0-rc.1` 源码构建镜像，创建一份可持久保存的单管理员台账。宿主机只需 Git、Bash 和支持 `docker compose up --wait` 的 Docker Compose，无需安装 Go 和 Node.js。
+
+1. 在宿主机上准备受信任的私网 HTTPS 入口，将请求反向代理到 `http://127.0.0.1:18880`。只想在本机体验时可先用[试用模式](#demo)。
+2. 在可写且没有 `servego` 子目录的位置，**将下面整段复制到 Bash**。出现 `HTTPS URL >` 时输入浏览器实际访问的地址，例如 `https://vps.example.net`。若有非默认端口请带上端口，不要带路径或末尾斜杠。
+
+```bash
+(
+  set -e
+  version=v0.1.0-rc.1
+  read -rp 'HTTPS URL > ' origin
+  [[ $origin =~ ^https://[^/[:space:]?#@]+$ ]] || { echo 'Expected https://host[:port]'; exit 1; }
+
+  git clone --depth 1 --branch "$version" https://github.com/vaizhong/ServeGo.git servego
+  cd servego
+  printf 'SERVEGO_ORIGIN=%s\n' "$origin" > .env
+  docker compose build --build-arg VERSION="$version" servego
+  code=$(docker compose --profile setup run --rm -T --pull never init)
+  docker compose up -d --no-build --wait servego
+  printf '\nURL  %s\nSetup code  %s\n' "$origin" "$code"
+)
+```
+
+3. 等待健康检查通过，打开终端末尾的 `URL`，用 `Setup code` 创建唯一管理员。请勿分享这段一次性码。宿主机的 `18880` 端口只供本机反向代理使用。
+
+> [!IMPORTANT]
+> **已有实例不要重跑首次安装。** 数据库在 `servego/data/`，原始密钥在 `servego/secrets/master.key`。请分别保管加密备份、备份密码和原始密钥。备份文件不包含密钥。
+
+<details>
+<summary>查看状态、重新启动或补发初始化码</summary>
+
+上面的命令结束后会回到原目录。先运行 `cd servego`，再按需选择命令。
+
+| 操作 | 命令 |
+| --- | --- |
+| 查看状态与日志 | `docker compose ps`、`docker compose logs --tail=50 servego` |
+| 暂停服务 | `docker compose stop servego` |
+| 启动已有实例 | `docker compose up -d --no-build --wait servego` |
+| 建号前补发初始化码，旧码立即失效 | `docker compose run --rm --no-deps servego setup-token` |
+
+启动失败或浏览器提示来源不受信任时，检查 `.env` 的 `SERVEGO_ORIGIN` 是否与浏览器地址的协议、主机和端口完全一致。默认时区为 `Asia/Singapore`。需要调整时在 `.env` 设置 `SERVEGO_TIMEZONE`，再运行上表的启动命令。更多配置见[部署与维护](docs/deployment.md)。
+
+</details>
+
+## 日常使用
+
+- **服务器资产**　手填、从 CSV 导入，或粘贴控制台文字在浏览器内识别。可按服务商、用途、IP 和标签查找机器。
+- **费用与账单**　支持九种币种，按原币汇总月均预算、预计年费和实付金额。可记录月付、季付、半年付、年付、按量月预算和免费资产。
+- **续费提醒**　付款和到期同日时合并提醒，日期不同则分别显示。可导出日历或启用 HTTPS Webhook。自动续费仍需手动核实扣款。
+- **系统设置**　配置外部提醒、下载加密备份、修改密码和查看操作记录。读取密码或 SSH 私钥等敏感操作需要重新验密。
+
+ServeGo 不执行远程命令，也不会替你向服务商付款。
+
+<details>
+<summary>查看续费核对、导入预览和手机界面</summary>
+
+![续费提醒中并排显示上次实付、付款日与服务到期日](docs/images/renewals.png)
+
+![导入预览中检查三台服务器的币种和日期](docs/images/transfer.png)
+
+<img src="docs/images/mobile.png" alt="手机上的资产清单" width="320" />
+
+</details>
+
+<a name="guides"></a>
+
+## 使用文档
+
+[部署与恢复](docs/deployment.md) · [CSV 字段与日历](docs/transfer.md) · [安全说明](SECURITY.md)
+
+<details>
+<summary>单文件部署与本机开发</summary>
+
+用非特权账号在专用目录中运行。先将私网 HTTPS 地址换成自己的实际地址，按上文配置反向代理。Windows PowerShell 请将 `./servego` 换成 `.\servego.exe`。
+
+```sh
+./servego init
+./servego serve --origin https://vps.example.net
+```
+
+通过 HTTPS 入口打开应用，用 `init` 输出的一次性码完成建号。仅限本机开发时，可将第二行替换为 `./servego serve --dev-http --origin http://127.0.0.1:18880`。这个模式会保留数据。
+
+</details>
+
+<details>
+<summary>从表格迁入资产</summary>
+
+使用 UTF-8、逗号分隔的 CSV，支持中英文表头。每批最多 100 台、512 KiB。仅名称必填，提供金额时还需注明币种和账期。
+
+```csv
+name,provider,region,ips,currency,amount,period,due_on,expires_on,auto_renew
+edge-01,Example,Tokyo,192.0.2.10;2001:db8::10,JPY,880,monthly,2028-02-28,2028-02-29,true
+```
+
+浏览器会拒绝未识别的列，仅将模板字段提交给你的实例。服务商和名称都相同的记录会阻止整批导入，归档资产也参与判重。导出覆盖所有匹配页，不含 SSH 用户名、地址标签、备注、凭据和付款历史。[查看完整字段与日历规则](docs/transfer.md)。
+
+</details>
+
+<details>
+<summary>加密备份与离线恢复</summary>
+
+在「系统设置 → 数据备份」下载 `.sgb`。也可以在单文件部署的工作目录使用以下命令。恢复前先停止原服务，使用全新目录，准备备份密码和原始密钥。
+
+```sh
+./servego backup --backup .local/snapshot.sgb
+./servego restore --backup .local/snapshot.sgb --data-dir .local/restored --key-file .local/secrets/master.key
+```
+
+数据库内的名称、地址和普通备注可直接读取，请勿在这些字段中填写秘密信息。CSV 和日历均为明文，不能作为整库备份。[查看恢复、升级与密钥轮换步骤](docs/deployment.md)。
+
+</details>
+
+<details>
+<summary>从源码运行</summary>
+
+使用 Go 1.26.12 或兼容的新版本、Node.js 22.12+ 和 npm。在源码根目录先构建前端，再启动试用。
 
 ```sh
 npm ci --prefix web
@@ -31,69 +185,14 @@ npm run build --prefix web
 go run ./cmd/servego demo
 ```
 
-打开 <http://127.0.0.1:18881>，用 `demo` 和终端中的随机临时密码登录。端口被占用时可追加 `--port 18882`。
-
-1. 在「续费提醒」找到 `edge-tokyo`，对照付款日、到期日和上次实付。点「登记付款 → 顺延一个账期」，核对新日期后保存。
-2. 在「服务器资产 → 导入 / 导出」选择 [三台示例机器](examples/servers.csv)，核对预览再确认。重新导入同一文件可看到重复行提示。
-3. 在「续费提醒」导出日历，或在资产页筛选服务商并下载 CSV。
-
-**试用数据只存在内存里。** 进程结束后，7 台初始示例机器、5 笔初始付款和本次更改均不会保留。试用不访问正式库，禁用凭据操作、外部通知配置、加密备份和改密。请使用虚构信息，已下载的文件仍会保留在设备上。
-
-## 日常使用
-
-| 任务 | 在 ServeGo 中怎么做 |
-| --- | --- |
-| 录入资产 | 手填、粘贴控制台文字并本地识别，或从 CSV 批量导入。可记录多个 IPv4 / IPv6、标签、用途、配置和服务商。 |
-| 核对续费 | 付款和到期同日时合并提醒，日期不同则分别显示。手动登记实付，明确确认下个账期。自动续费标记不会产生虚构账单。 |
-| 看清成本 | 月、季、半年、年付、按量月预算和免费分开处理。九种币种按原币汇总，未填费用的资产不计入预算。 |
-| 提醒自己 | 查看逾期和近期事项，导出一次性 `.ics` 快照，或启用带发送记录与重试的 HTTPS Webhook。 |
-| 保管凭据 | 可选保存密码和 SSH 私钥，敏感操作前重新验密。支持加密备份、离线恢复和密钥轮换。 |
-
-<details>
-<summary>查看续费核对、导入预览和手机界面</summary>
-
-![同一页面核对已付金额、付款日和到期日](docs/images/renewals.png)
-
-![导入前检查币种和日期](docs/images/transfer.png)
-
-<img src="docs/images/mobile.png" alt="手机资产页" width="320" />
+需要独立程序时运行 `go build ./cmd/servego`。
 
 </details>
 
-## 正式部署
+## 参与项目
 
-正式实例是单管理员空台账。ServeGo 不执行远程命令，也不会替你向服务商付款。请将入口限制在自己的私网内，使用受信任的 HTTPS 反向代理。
+[贡献指南](CONTRIBUTING.md) · [报告问题或建议](https://github.com/vaizhong/ServeGo/issues/new/choose) · [更新记录](CHANGELOG.md) · [发行手册](docs/releasing.md) · [产品调研](docs/product.md)
 
-### Docker Compose
+公开讨论和截图请使用虚构数据。发现安全问题时请[私密报告](https://github.com/vaizhong/ServeGo/security/advisories/new)。[安全边界](SECURITY.md)与[历史部署验证](docs/security-validation.md)说明了适用范围和已做的检查。
 
-在完整源码目录里复制配置，将 `SERVEGO_ORIGIN` 改成浏览器访问的实际 HTTPS 来源，不要带路径或末尾斜杠。
-
-```sh
-cp .env.example .env
-# 修改 .env 后，首次安装时运行一次 init
-docker compose --profile setup run --build --rm init
-docker compose up -d --no-build servego
-docker compose ps
-```
-
-将私网 HTTPS 入口指向宿主机 `127.0.0.1:18880`。在浏览器输入 `init` 显示的一次性码并创建管理员。已有实例升级时无需再次初始化。
-
-### 单文件
-
-使用发行包里的程序，或在构建前端后执行 `go build ./cmd/servego`。下面的地址需换成自己的 HTTPS 来源。
-
-```sh
-./servego init
-./servego serve --origin https://servego.example.net
-```
-
-首次建号后请分别备份数据库和原始密钥。默认密钥路径为 `.local/secrets/master.key`，Compose 默认放在 `secrets/master.key`。**加密备份不含原始密钥，丢失密钥将无法恢复对应凭据。** 名称、IP 和普通备注等资产字段在数据库内可读，CSV 和日历同样是明文。
-
-[部署、仅本机 HTTP、配置项、升级与恢复](docs/deployment.md) · [CSV 字段和日历行为](docs/transfer.md) · [安全边界](SECURITY.md)
-
-## 项目与社区
-
-- [产品设计与市场调研](docs/product.md)记录用户场景、同类工具和首版取舍。
-- [贡献指南](CONTRIBUTING.md)包含本地开发、模块划分与针对性检查。报告问题请用虚构数据，安全问题请[私下报告](SECURITY.md)。
-- [更新记录](CHANGELOG.md) · [发行手册](docs/releasing.md) · [历史部署验证](docs/security-validation.md)
-- 项目采用 [MIT 许可证](LICENSE)。第三方组件保留各自许可证，见[第三方声明](THIRD_PARTY_NOTICES.txt)。
+采用 [MIT 许可证](LICENSE)。第三方依赖遵循各自的[许可声明](THIRD_PARTY_NOTICES.txt)。

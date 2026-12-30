@@ -1,18 +1,183 @@
-<p align="center"><img src="web/public/servego.svg" width="64" alt="ServeGo" /></p>
+<p align="center">
+  <img src="web/public/servego.svg" width="68" height="68" alt="ServeGo" />
+</p>
 
-# ServeGo
+<h1 align="center">ServeGo</h1>
 
-[简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+<p align="center"><strong>A self-hosted VPS inventory and renewal ledger</strong></p>
 
-ServeGo is a self-hosted inventory and renewal ledger for people who run VPSs across several providers. It keeps the next payment date, actual service expiry and last recorded payment separate. You can check a provider invoice against the ledger before moving either date.
+<p align="center">
+  <a href="https://github.com/vaizhong/ServeGo/releases"><img alt="Releases, including pre-releases" src="https://img.shields.io/github/v/release/vaizhong/ServeGo?include_prereleases&amp;label=release&amp;color=0B625C&amp;logo=github" /></a>
+  <a href="https://github.com/vaizhong/ServeGo/actions/workflows/checks.yml"><img alt="Checks on main" src="https://github.com/vaizhong/ServeGo/actions/workflows/checks.yml/badge.svg?branch=main" /></a>
+  <a href="https://github.com/vaizhong/ServeGo/blob/main/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/vaizhong/ServeGo?logo=go&amp;logoColor=white&amp;color=007D9C" /></a>
+  <a href="#docker"><img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2563EB?logo=docker&amp;logoColor=white" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/vaizhong/ServeGo?color=0B625C" /></a>
+</p>
 
-The Go executable includes the Vue 3 interface and uses SQLite on local disk. It needs no agent on your servers, cloud account or provider API token. The interface and CLI messages are currently in **Simplified Chinese**. There is one administrator per instance.
+<p align="center">
+  <a href="README.md">简体中文</a> · <strong>English</strong><br />
+  <a href="#download">Downloads</a> ·
+  <a href="#demo">Demo</a> ·
+  <a href="#docker">Docker</a> ·
+  <a href="#guides">Docs</a>
+</p>
 
-![Inventory, upcoming dates and costs by original currency](docs/images/inventory.png)
+A payment can be due on the 28th even when service runs through the 1st of next month. Check both dates and your last payment across providers in one place.
 
-## Try it locally
+One Go executable includes the Vue 3 interface and stores data locally in SQLite. No agents or provider API keys are required. The UI and CLI messages are in **Simplified Chinese**.
 
-From a binary archive, run `./servego demo` or `.\servego.exe demo` in Windows PowerShell. To build from source, use Go 1.26.12 or a compatible newer release, Node.js 22.12+ and npm.
+<picture>
+  <source media="(max-width: 520px)" srcset="docs/images/mobile.png" />
+  <img src="docs/images/inventory.png" alt="ServeGo inventory showing costs and upcoming tasks for each VPS in date order" />
+</picture>
+
+<a name="download"></a>
+
+## Downloads
+
+[v0.1.0-rc.1 · Pre-release](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.1) · [Source + Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/SHA256SUMS) · [All releases](https://github.com/vaizhong/ServeGo/releases)
+
+| Platform | x64 | ARM64 |
+| --- | --- | --- |
+| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_windows_amd64.zip) | — |
+| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_linux_arm64.tar.gz) |
+| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_darwin_arm64.tar.gz) |
+
+Each archive includes the executable, a sample CSV and documentation. [Check the SHA-256 digest](docs/releasing.md) before extracting. The binaries are unsigned. The macOS builds have not been notarized or tested on a Mac.
+
+<a name="demo"></a>
+
+## Try the demo
+
+Extract the archive and open a terminal in that directory. Run `.\servego.exe demo` in Windows PowerShell or `./servego demo` on Linux and macOS.
+
+Open <http://127.0.0.1:18881> and sign in as `demo` with the temporary password printed in the terminal. If the port is busy, append `--port 18882` and use that port in the URL.
+
+1. Under **续费提醒** (renewals), find `edge-tokyo`. Check the last payment, next payment date and service expiry. Select **登记付款 → 顺延一个账期** to advance one period, review both dates and save.
+2. Under **服务器资产 → 导入 / 导出** (inventory → import / export), select the bundled [examples/servers.csv](examples/servers.csv). Preview the three servers, confirm, then try again to see duplicate detection.
+3. Compare budgets and payments by currency under **费用与账单** (billing), or export a one-time `.ics` calendar snapshot from **续费提醒**.
+
+**The demo runs in memory.** Press `Ctrl+C` to discard all seven sample servers, five sample payments and your changes. The demo never reads your persistent database. Credential storage, external notification settings, backup export and password changes are disabled. Use fictional data. Downloads remain on your device.
+
+<a name="docker"></a>
+
+## Deploy with Docker in one step
+
+**For a new installation**, the block below builds a local image from `v0.1.0-rc.1` and starts a persistent, single-admin instance. The host needs Git, Bash and Docker Compose with `docker compose up --wait` support. Docker handles Go and Node.js.
+
+1. Configure a trusted, private HTTPS reverse proxy on the host to forward requests to `http://127.0.0.1:18880`. To explore locally without a proxy, [try the demo](#demo).
+2. In a writable directory with no existing `servego` subdirectory, **paste the entire block into Bash**. At `HTTPS URL >` enter the address you will open in the browser, such as `https://vps.example.net`. Include any nonstandard port. Omit paths and the trailing slash.
+
+```bash
+(
+  set -e
+  version=v0.1.0-rc.1
+  read -rp 'HTTPS URL > ' origin
+  [[ $origin =~ ^https://[^/[:space:]?#@]+$ ]] || { echo 'Expected https://host[:port]'; exit 1; }
+
+  git clone --depth 1 --branch "$version" https://github.com/vaizhong/ServeGo.git servego
+  cd servego
+  printf 'SERVEGO_ORIGIN=%s\n' "$origin" > .env
+  docker compose build --build-arg VERSION="$version" servego
+  code=$(docker compose --profile setup run --rm -T --pull never init)
+  docker compose up -d --no-build --wait servego
+  printf '\nURL  %s\nSetup code  %s\n' "$origin" "$code"
+)
+```
+
+3. Once the health check passes, open the printed `URL`. Enter the one-time `Setup code` to create the sole administrator. Keep this code private. Port `18880` is for the local reverse proxy only.
+
+> [!IMPORTANT]
+> **Do not repeat the first-install block on an existing instance.** The database lives under `servego/data/` and the original vault key at `servego/secrets/master.key`. Store the encrypted backup, backup password and key separately. The backup excludes the key.
+
+<details>
+<summary>Check status, restart or replace the setup code</summary>
+
+The block returns you to your starting directory. Run `cd servego` once, then choose the command you need.
+
+| Task | Command |
+| --- | --- |
+| Check status and logs | `docker compose ps` and `docker compose logs --tail=50 servego` |
+| Stop the service | `docker compose stop servego` |
+| Start an existing instance | `docker compose up -d --no-build --wait servego` |
+| Replace the code before registration, invalidating the old one | `docker compose run --rm --no-deps servego setup-token` |
+
+If startup fails or the browser reports an untrusted origin, check that `SERVEGO_ORIGIN` in `.env` exactly matches the scheme, host and port in the address bar. The default time zone is `Asia/Singapore`. To change it, set `SERVEGO_TIMEZONE` in `.env` and run the start command above. See the [operations guide](docs/deployment.md) for more options.
+
+</details>
+
+## Everyday use
+
+- **Inventory (服务器资产)** lets you enter a server, paste console text for in-browser parsing or import CSV. Search by provider, purpose, IP or tag.
+- **Billing (费用与账单)** groups monthly budgets, projected annual costs and actual payments by currency. It supports nine currencies and monthly, quarterly, half-yearly, yearly, usage-based and free plans.
+- **Renewals (续费提醒)** shows one reminder when payment and expiry coincide, or two when they differ. Export a calendar snapshot or enable HTTPS webhooks. Verify auto-renewal charges manually.
+- **Settings (系统设置)** lets you configure notifications, download encrypted backups, change your password and review the audit log. Revealing a password or SSH key requires recent reauthentication.
+
+ServeGo never executes remote commands or pays providers on your behalf.
+
+<details>
+<summary>View renewals, import preview and mobile inventory</summary>
+
+![Renewal tasks showing previous payments, payment deadlines and service expiries](docs/images/renewals.png)
+
+![Import preview for three servers showing currencies and dates](docs/images/transfer.png)
+
+<img src="docs/images/mobile.png" alt="Mobile inventory" width="320" />
+
+</details>
+
+<a name="guides"></a>
+
+## Documentation
+
+[Deployment and recovery](docs/deployment.md) · [CSV and calendars](docs/transfer.md) · [Security](SECURITY.md). The detailed guides are in Chinese.
+
+<details>
+<summary>Run the binary with persistent storage</summary>
+
+Use an unprivileged account in a dedicated directory. Replace the example URL with your private HTTPS origin and configure the reverse proxy as above. In Windows PowerShell, use `.\servego.exe` in place of `./servego`.
+
+```sh
+./servego init
+./servego serve --origin https://vps.example.net
+```
+
+Open the HTTPS address and create the administrator with the one-time code from `init`. For loopback-only development, the second command can be replaced with `./servego serve --dev-http --origin http://127.0.0.1:18880`. This mode persists data.
+
+</details>
+
+<details>
+<summary>Import a spreadsheet</summary>
+
+Use a UTF-8, comma-separated CSV with Chinese or English headers. Each batch can contain up to 100 servers and 512 KiB. Only `name` is required. When you provide an amount, include the currency and billing period.
+
+```csv
+name,provider,region,ips,currency,amount,period,due_on,expires_on,auto_renew
+edge-01,Example,Tokyo,192.0.2.10;2001:db8::10,JPY,880,monthly,2028-02-28,2028-02-29,true
+```
+
+The browser rejects unknown columns and submits only supported fields to your instance. A matching provider and name, including archived records, blocks the whole batch. Export covers every matching page and omits SSH usernames, address labels, notes, credentials and payment history. See the [CSV and calendar reference](docs/transfer.md).
+
+</details>
+
+<details>
+<summary>Back up and restore offline</summary>
+
+Download an encrypted `.sgb` file under **系统设置 → 数据备份**, or run the following commands in the working directory of a binary installation. Before restoring, stop the service, prepare a fresh directory and have the backup password and original key ready.
+
+```sh
+./servego backup --backup .local/snapshot.sgb
+./servego restore --backup .local/snapshot.sgb --data-dir .local/restored --key-file .local/secrets/master.key
+```
+
+Keep secrets out of names, addresses and notes. These fields are readable in the database. CSV and calendar exports are plain text and cannot restore a full instance. See the [restore, upgrade and key rotation guide](docs/deployment.md).
+
+</details>
+
+<details>
+<summary>Build from source</summary>
+
+Install Go 1.26.12 or a compatible newer version, Node.js 22.12+ and npm. From the source root, build the frontend before starting the demo.
 
 ```sh
 npm ci --prefix web
@@ -20,60 +185,14 @@ npm run build --prefix web
 go run ./cmd/servego demo
 ```
 
-Open <http://127.0.0.1:18881> and sign in as `demo` with the temporary password printed in the terminal. Add `--port 18882` to select a different port. Seven fictional servers and five sample payments are stored in memory. Stop the process to discard changes. Local downloads remain on disk. The demo disables credential storage, password changes, backup export and outbound notification settings.
+Run `go build ./cmd/servego` for a standalone executable.
 
-| Interface label | What to try |
-| --- | --- |
-| 服务器资产 | Search and sort inventory. Choose 导入 / 导出 to preview the [sample CSV](examples/servers.csv). Check the three rows, then confirm. Repeating the import shows duplicates. |
-| 费用与账单 | Compare planned costs with recorded payments in the original currencies. Filter the ledger by year, currency or server. |
-| 续费提醒 | Compare payment and expiry dates. 登记付款 records a payment. 顺延一个账期 moves existing dates by one billing period. 导出日历 downloads an all-day ICS snapshot. |
-| 系统设置 | Configure a public HTTPS webhook, export an encrypted backup, change the administrator password or review audit entries. Sensitive changes require recent reauthentication on a persistent instance. |
+</details>
 
-## Move a spreadsheet
+## Contributing
 
-CSV files use UTF-8, comma separators and a header. Only `name` is required. Include both an ISO currency code and a period when providing an amount. Use the total price per period in major units and dates in `YYYY-MM-DD`. For example:
+[Contribution guide](CONTRIBUTING.md) · [Report a bug or request a feature](https://github.com/vaizhong/ServeGo/issues/new/choose) · [Changelog](CHANGELOG.md) · [Release process](docs/releasing.md) · [Product research](docs/product.md)
 
-```csv
-name,provider,region,ips,currency,amount,period,due_on,expires_on,auto_renew
-edge-01,Example,Tokyo,192.0.2.10;2001:db8::10,JPY,880,monthly,2028-02-28,2028-02-29,true
-```
+Use fictional data in reports and screenshots. [Report vulnerabilities privately](https://github.com/vaizhong/ServeGo/security/advisories/new). See the [security policy](SECURITY.md) and [past deployment checks](docs/security-validation.md) for scope and limitations.
 
-The browser parses the file and sends only supported fields to your own instance. Unknown columns are rejected. A batch may contain up to 100 assets and 512 KiB. A matching provider and name, including archived records, blocks the entire import. No existing records are updated. See the [column reference](docs/transfer.md).
-
-CSV exports cover all filtered pages and include addresses, configuration, tags and billing fields in plain text. They omit SSH usernames, address labels, notes, credentials and payment history. ICS files are one-time snapshots. Neither format is a full backup.
-
-## Set up a persistent instance
-
-Keep the service on a private network behind a trusted HTTPS reverse proxy. The application has access to the vault key at runtime. Ordinary inventory fields and notes are readable in the database. Keep all secrets out of these fields.
-
-**Binary installation** uses a dedicated working directory and an unprivileged account. Replace the example origin with the browser-facing HTTPS origin, without a trailing slash. Forward it to `127.0.0.1:18880`.
-
-```sh
-./servego init
-./servego serve --origin https://servego.example.net
-```
-
-**Docker Compose** requires a full source checkout. Copy `.env.example` to `.env`, set `SERVEGO_ORIGIN` and adjust `SERVEGO_TIMEZONE` if needed. The default is `Asia/Singapore`.
-
-```sh
-docker compose --profile setup run --build --rm init
-docker compose up -d --no-build servego
-docker compose ps
-```
-
-Use the one-time code printed by `init` to create your administrator in the browser. Run `setup-token` locally for a replacement before account creation. Do not run `init` again during upgrades. For local-only HTTP development, the binary accepts `serve --dev-http --origin http://127.0.0.1:18880` on loopback.
-
-**Back up the vault key separately.** The defaults are `.local/secrets/master.key` for a binary and `secrets/master.key` for Compose. Encrypted `.sgb` snapshots do not include the key. A restore requires the original key and a separate backup password. Stop the service and restore into a new directory without overwriting the original database.
-
-```sh
-./servego backup --backup .local/snapshot.sgb
-./servego restore --backup .local/snapshot.sgb --data-dir .local/restored --key-file .local/secrets/master.key
-```
-
-See the [operations guide](docs/deployment.md) for upgrade, rollback, notification and key rotation instructions. ServeGo never executes remote commands or pays invoices. Marking a plan as auto-renewing does not record a payment.
-
-## Development
-
-[Product research](docs/product.md) · [Contributing](CONTRIBUTING.md) · [Release process](docs/releasing.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
-
-Use synthetic data in reports. Follow [SECURITY.md](SECURITY.md) for private disclosures.
+Released under the [MIT license](LICENSE). Third-party components retain their [respective licenses](THIRD_PARTY_NOTICES.txt).
