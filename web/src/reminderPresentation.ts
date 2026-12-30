@@ -37,7 +37,10 @@ export function renewalTasks(events: RenewalEvent[]): RenewalTask[] {
   );
 }
 export function filterRenewalTasks(tasks: RenewalTask[], filter: ReminderFilter) {
-  return tasks.filter((task) => filter === "all" || task.deadlines.some((event) =>
-    filter === "overdue" ? event.days < 0 : event.days >= 0 && event.days <= 7,
-  ));
+  return tasks.flatMap((task) => {
+    const focus = task.deadlines.find((event) =>
+      filter === "all" || (filter === "overdue" ? event.days < 0 : event.days >= 0 && event.days <= 7),
+    );
+    return focus ? [{ ...task, focus }] : [];
+  });
 }

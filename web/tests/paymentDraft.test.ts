@@ -27,6 +27,11 @@ test("a missing paid price needs explicit input while a free asset retains zero"
   assert.equal(paymentDraft(billing({ amount_minor: 0 }), "2026-12-12").amount, "");
   assert.equal(paymentDraft(billing({ amount_minor: 0, period: "free" }), "2026-12-12").amount, "0.00");
 });
+test("a usage budget is never entered as an actual charge", () => {
+  const usage = billing({ period: "usage", amount_minor: 480 });
+  assert.equal(paymentDraft(usage, "2026-12-12").amount, "");
+  assert.equal(usage.amount_minor, 480);
+});
 test("each draft starts with the latest saved billing information and no previous note", () => {
   const first = paymentDraft(billing(), "2026-12-12");
   first.note = "previous payment";

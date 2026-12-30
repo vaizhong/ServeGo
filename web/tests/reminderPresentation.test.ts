@@ -45,5 +45,8 @@ test("filters keep today and the seventh day, and preserve mixed overdue and upc
   assert.deepEqual(filterRenewalTasks(tasks, "overdue").map(t => t.serverId), ["mixed"]);
   assert.deepEqual(filterRenewalTasks(tasks, "week").map(t => t.serverId), ["mixed", "today", "week"]);
   assert.equal(filterRenewalTasks(tasks, "week")[0].deadlines.length, 2);
+  assert.equal(filterRenewalTasks(tasks, "week")[0].focus.days, 3);
+  assert.equal(filterRenewalTasks(tasks, "overdue")[0].focus.days, -2);
+  assert.equal(filterRenewalTasks(tasks, "all")[0].focus.days, -2);
   assert.equal(filterRenewalTasks(tasks, "all").length, 4);
 });

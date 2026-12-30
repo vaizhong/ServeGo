@@ -1,3 +1,5 @@
+import { isScheduleMonth } from "./renewalSchedule.ts";
+
 export const settingsSections = [
   { id: "notifications", label: "通知" },
   { id: "backup", label: "数据备份" },
@@ -8,10 +10,11 @@ export type SettingsSection = typeof settingsSections[number]["id"];
 const views = ["assets", "billing", "reminders", "settings"] as const;
 
 export function readLocation(hash: string) {
-  const [path, section] = hash.replace(/^#/, "").split("/");
+  const [path, section = ""] = hash.replace(/^#/, "").split("/");
   const view = views.find((item) => item === path) ?? "assets";
   const settingsSection = view === "settings"
     ? settingsSections.find((item) => item.id === section)?.id ?? "notifications"
     : "notifications";
-  return { view, settingsSection };
+  const reminderMonth = view === "reminders" && isScheduleMonth(section) ? section : "";
+  return { view, settingsSection, reminderMonth };
 }

@@ -59,6 +59,7 @@ const payments = ref<Payment[]>([]);
 const reminderData = ref<ReminderData>({ events: [], deliveries: [] });
 const view = ref("assets");
 const settingsSection = ref<SettingsSection>("notifications");
+const reminderMonth = ref("");
 const authError = ref("");
 const query = ref("");
 const statusFilter = ref("active");
@@ -90,7 +91,7 @@ const titles: Record<string, { title: string; subtitle: string }> = {
     title: "费用与账单",
     subtitle: "按币种核对年度预算和实际付款。",
   },
-  reminders: { title: "续费提醒", subtitle: "核对实付记录，再更新下次付款日和到期日。" },
+  reminders: { title: "续费提醒", subtitle: "核对待办，按月查看付款与到期日。" },
   settings: { title: "系统设置", subtitle: "管理通知、安全和数据备份。" },
 };
 const upcoming = computed(() =>
@@ -146,11 +147,15 @@ function hashChange() {
   const location = readLocation(window.location.hash);
   view.value = location.view;
   settingsSection.value = location.settingsSection;
+  reminderMonth.value = location.reminderMonth;
+}
+function navigateReminders(month: string) {
+  window.location.hash = month ? `#reminders/${month}` : "#reminders";
 }
 function navigateSettings(section: SettingsSection) {
   window.location.hash = `#settings/${section}`;
 }
-watch([view, settingsSection], () => {
+watch([view, settingsSection, reminderMonth], () => {
   selectedID.value = "";
   payingID.value = "";
   formOpen.value = false;
@@ -468,7 +473,7 @@ onBeforeUnmount(() => {
             >
               <Plus :size="17" />添加服务器</button>
             <CalendarExport v-if="view === 'reminders' && reminderData.events.length"
-              :events="reminderData.events" :timezone="session.timezone" />
+              :events="reminderData.events" :timezone="session.timezone" :month="reminderMonth" />
             <button
               v-if="view === 'reminders' && !session.demo"
               class="button secondary"
@@ -609,6 +614,8 @@ onBeforeUnmount(() => {
         /></KeepAlive>
         <RemindersView
           v-if="loaded && view === 'reminders'"
+          :month="reminderMonth"
+          @month="navigateReminders"
           :events="reminderData.events"
           :payments="payments"
           :demo="session.demo"

@@ -1,28 +1,41 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { CalendarArrowDown, Download } from "@lucide/vue";
 import type { RenewalEvent } from "../models";
 import { downloadFile } from "../download";
 import { today } from "../format";
 import { renewalCalendar } from "../renewalCalendar";
+import { eventsInMonth, monthLabel } from "../renewalSchedule";
 import { message } from "../api";
 import Modal from "./Modal.vue";
 
-const props = defineProps<{ events: RenewalEvent[]; timezone: string }>();
+const props = defineProps<{ events: RenewalEvent[]; timezone: string; month: string }>();
 const open = ref(false);
 const includeNames = ref(true);
 const range = ref("all");
 const pending = ref(false);
 const error = ref("");
-const selected = computed(() => props.events.filter((event) => range.value === "all" || event.days <= 30));
+watch(() => props.month, () => { open.value = false; });
+const selected = computed(() => {
+  if (range.value === "month") return eventsInMonth(props.events, props.month);
+  if (range.value === "upcoming") return props.events.filter((event) => event.days <= 30);
+  return props.events;
+});
+
+function show() {
+  range.value = props.month ? "month" : "all";
+  error.value = "";
+  open.value = true;
+}
 
 async function download() {
   pending.value = true;
   error.value = "";
   try {
+    const date = range.value === "month" ? props.month : today(props.timezone);
     const calendar = await renewalCalendar(selected.value, includeNames.value);
     const file = new Blob([calendar], { type: "text/calendar;charset=utf-8" });
-    downloadFile("servego-renewals-" + today(props.timezone) + ".ics", file);
+    downloadFile("servego-renewals-" + date + ".ics", file);
     open.value = false;
   } catch (err) {
     error.value = message(err);
@@ -33,13 +46,14 @@ async function download() {
 </script>
 
 <template>
-  <button class="button secondary" aria-label="导出日历" title="导出日历" @click="open = true">
+  <button class="button secondary" aria-label="导出日历" title="导出日历" @click="show">
     <CalendarArrowDown :size="16" /><span>导出日历</span>
   </button>
   <Modal v-if="open" title="导出续费日历" @close="open = false">
     <form class="form-body calendar-export" @submit.prevent="download">
       <label>导出范围
         <select v-model="range">
+          <option v-if="month" value="month">{{ monthLabel(month) }} · 全月日期</option>
           <option value="all">所有在用服务器的已设日期</option>
           <option value="upcoming">未来 30 天和已逾期日期</option>
         </select>

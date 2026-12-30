@@ -116,6 +116,17 @@ If startup fails or the browser reports an untrusted origin, check that `SERVEGO
 ServeGo never executes remote commands or pays providers on your behalf.
 
 <details>
+<summary>Preview on main · Renewal calendar and monthly payment plan</summary>
+
+[Build from source](#source) on `main` and open **Renewals → Calendar (续费提醒 → 续费月历)**. Use the month menu to jump to a scheduled month, then select a date to review its entries. **Export calendar (导出日历)** defaults to the entire month. The `v0.1.0-rc.1` downloads and Docker example above predate this feature.
+
+![Six calendar entries with three fixed payments, totaled separately in CNY and USD](docs/images/renewal-planner.png)
+
+Here `build-hk` has a payment on the 5th and expires on the 8th. Its CNY 198 charge counts once. The plan excludes the usage budget for `metrics-sg`. The calendar only shows dates you entered and never projects future cycles.
+
+</details>
+
+<details>
 <summary>View renewals, import preview and mobile inventory</summary>
 
 ![Renewal tasks showing previous payments, payment deadlines and service expiries](docs/images/renewals.png)
@@ -173,6 +184,8 @@ Download an encrypted `.sgb` file under **系统设置 → 数据备份**, or ru
 Keep secrets out of names, addresses and notes. These fields are readable in the database. CSV and calendar exports are plain text and cannot restore a full instance. See the [restore, upgrade and key rotation guide](docs/deployment.md).
 
 </details>
+
+<a name="source"></a>
 
 <details>
 <summary>Build from source</summary>

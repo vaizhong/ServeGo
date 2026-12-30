@@ -51,6 +51,7 @@ async function submit() {
       </span>
       <span v-else>费用待补充</span>
     </div>
+    <p v-if="server.billing.period === 'usage'" class="usage-note">按量计费的月预算仅供参考，请按账单填写实付金额。</p>
     <div class="field-grid">
       <label>实际付款（{{ server.billing.currency }}）
         <input v-model="form.amount" inputmode="decimal" required autofocus placeholder="填写实际支付金额" />
@@ -100,6 +101,7 @@ async function submit() {
 }
 .payment-reference > span:first-child { color: #8490a2; font-size: 12px; }
 .payment-reference small { font-size: 11px; color: #8490a2; }
+.usage-note { margin: -6px 0 16px; font-size: 12px; color: var(--muted); line-height: 1.6; }
 .payment-date-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 0 12px; }
 .payment-date-heading h3 { font-size: 13px; color: #46566c; }
 .payment-date-hint { margin-top: 10px; font-size: 11px; line-height: 1.7; color: #8490a2; }

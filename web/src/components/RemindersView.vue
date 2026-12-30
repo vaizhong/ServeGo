@@ -2,11 +2,14 @@
 import { computed, ref, watch } from "vue";
 import { ArrowUpRight, BellRing, ShieldCheck } from "@lucide/vue";
 import type { Delivery, Payment, RenewalEvent, Server } from "../models";
-import { eventNames, money, remaining, timestamp } from "../format";
+import { eventNames, money, remaining, timestamp, today } from "../format";
 import { filterRenewalTasks, latestPayments, renewalTasks, type ReminderFilter } from "../reminderPresentation";
+import RenewalPlanner from "./RenewalPlanner.vue";
+import SectionTabs from "./SectionTabs.vue";
 import TablePager from "./TablePager.vue";
 
 const props = defineProps<{
+  month: string;
   events: RenewalEvent[];
   payments: Payment[];
   demo: boolean;
@@ -14,21 +17,23 @@ const props = defineProps<{
   servers: Server[];
   timezone: string;
 }>();
-const emit = defineEmits<{ open: [id: string]; pay: [id: string] }>();
+const emit = defineEmits<{ month: [value: string]; open: [id: string]; pay: [id: string] }>();
+const sections = [{ id: "tasks", label: "近期待办" }, { id: "calendar", label: "续费月历" }];
+function switchSection(section: string) {
+  emit("month", section === "calendar" ? props.month || today(props.timezone).slice(0, 7) : "");
+}
 const filter = ref<ReminderFilter>("all");
+const periods = computed(() => new Map(props.servers.map((server) => [server.id, server.billing.period])));
 const tasks = computed(() => renewalTasks(props.events));
 const lastPaid = computed(() => latestPayments(props.payments));
 const visible = computed(() => filterRenewalTasks(tasks.value, filter.value).map((task) => ({
-  ...task, payment: lastPaid.value.get(task.serverId),
+  ...task, period: periods.value.get(task.serverId), payment: lastPaid.value.get(task.serverId),
 })));
 const filters = computed(() => [
   { id: "all" as const, label: "全部", count: tasks.value.length },
   { id: "overdue" as const, label: "已逾期", count: filterRenewalTasks(tasks.value, "overdue").length },
   { id: "week" as const, label: "7 天内", count: filterRenewalTasks(tasks.value, "week").length },
 ]);
-const freeServers = computed(() => new Set(
-  props.servers.filter((server) => server.billing.period === "free").map((server) => server.id),
-));
 const historyPage = ref(1);
 const history = computed(() => props.deliveries.slice((historyPage.value - 1) * 10, historyPage.value * 10));
 watch(() => props.deliveries, () => { historyPage.value = 1; });
@@ -38,57 +43,62 @@ const deliveryLabels: Record<string, string> = {
 </script>
 
 <template>
-  <section class="panel reminder-panel">
-    <header class="panel-header reminder-heading">
-      <div><h3>近期待办<span class="count">{{ tasks.length }} 台</span></h3>
-        <p>未来 30 天及尚未处理的逾期日期</p></div>
-      <div class="reminder-filters" aria-label="筛选续费待办">
-        <button v-for="item in filters" :key="item.id" :class="{ active: filter === item.id }"
-          :aria-pressed="filter === item.id" @click="filter = item.id">
-          {{ item.label }}<small>{{ item.count }}</small>
-        </button>
-      </div>
-    </header>
-    <div v-for="task in visible" :key="task.serverId" class="reminder-task">
-      <div class="task-information">
-        <div class="task-title">
-          <button @click="emit('open', task.serverId)">{{ task.name }}</button>
-          <span :class="['deadline-state', { overdue: task.deadlines[0].days < 0, soon: task.deadlines[0].days >= 0 && task.deadlines[0].days <= 7 }]">
-            {{ remaining(task.deadlines[0].days) }}
-          </span>
+  <SectionTabs label="续费视图" :items="sections" :model-value="month ? 'calendar' : 'tasks'"
+    @update:model-value="switchSection">
+    <RenewalPlanner v-if="month" :month="month" :events="events" :periods="periods" :timezone="timezone"
+      @month="emit('month', $event)" @open="emit('open', $event)" @pay="emit('pay', $event)" />
+    <section v-else class="panel reminder-panel">
+      <header class="panel-header reminder-heading">
+        <div><h3>待核对服务器<span class="count">{{ tasks.length }} 台</span></h3>
+          <p>未来 30 天及尚未处理的逾期日期</p></div>
+        <div class="reminder-filters" aria-label="筛选续费待办">
+          <button v-for="item in filters" :key="item.id" :class="{ active: filter === item.id }"
+            :aria-pressed="filter === item.id" @click="filter = item.id">
+            {{ item.label }}<small>{{ item.count }}</small>
+          </button>
         </div>
-        <div class="task-deadlines">
-          <span v-for="deadline in task.deadlines" :key="deadline.kind" :class="{ overdue: deadline.days < 0 }">
-            {{ eventNames[deadline.kind] }} <time :datetime="deadline.due_on">{{ deadline.due_on }}</time>
-          </span>
-          <span v-if="task.deadlines[0].auto_renew" class="auto-renew">自动续费 · 待核对扣款</span>
+      </header>
+      <div v-for="task in visible" :key="task.serverId" class="reminder-task">
+        <div class="task-information">
+          <div class="task-title">
+            <button @click="emit('open', task.serverId)">{{ task.name }}</button>
+            <span :class="['deadline-state', { overdue: task.focus.days < 0, soon: task.focus.days >= 0 && task.focus.days <= 7 }]">
+              {{ remaining(task.focus.days) }}
+            </span>
+          </div>
+          <div class="task-deadlines">
+            <span v-for="deadline in task.deadlines" :key="deadline.kind" :class="{ overdue: deadline.days < 0 }">
+              {{ eventNames[deadline.kind] }} <time :datetime="deadline.due_on">{{ deadline.due_on }}</time>
+            </span>
+            <span v-if="task.focus.auto_renew" class="auto-renew">自动续费 · 待核对扣款</span>
+          </div>
         </div>
+        <p v-if="task.payment" class="last-payment">
+          <span>上次实付 <time :datetime="task.payment.paid_on">{{ task.payment.paid_on }}</time></span>
+          <strong>{{ money(task.payment.amount_minor, task.payment.currency) }} {{ task.payment.currency }}</strong>
+        </p>
+        <p v-else class="last-payment">{{ task.period === 'free' ? "免费资产" : "尚无付款记录" }}</p>
+        <div class="task-cost">
+          <small>{{ task.period === 'usage' ? "按量月预算" : "账期费用" }}</small>
+          <strong v-if="task.period === 'free'">免费</strong>
+          <strong v-else-if="task.focus.amount_minor">
+            {{ money(task.focus.amount_minor, task.focus.currency) }}
+            <small>{{ task.focus.currency }}</small>
+          </strong>
+          <span v-else class="missing-cost">待补充</span>
+        </div>
+        <button v-if="task.period === 'free'" class="button secondary task-payment" @click="emit('open', task.serverId)">查看详情<ArrowUpRight :size="13" /></button>
+        <button v-else class="button secondary task-payment" @click="emit('pay', task.serverId)">登记付款<ArrowUpRight :size="13" /></button>
       </div>
-      <p v-if="task.payment" class="last-payment">
-        <span>上次实付 <time :datetime="task.payment.paid_on">{{ task.payment.paid_on }}</time></span>
-        <strong>{{ money(task.payment.amount_minor, task.payment.currency) }} {{ task.payment.currency }}</strong>
-      </p>
-      <p v-else class="last-payment">{{ freeServers.has(task.serverId) ? "免费资产" : "尚无付款记录" }}</p>
-      <div class="task-cost">
-        <small>账期费用</small>
-        <strong v-if="freeServers.has(task.serverId)">免费</strong>
-        <strong v-else-if="task.deadlines[0].amount_minor">
-          {{ money(task.deadlines[0].amount_minor, task.deadlines[0].currency) }}
-          <small>{{ task.deadlines[0].currency }}</small>
-        </strong>
-        <span v-else class="missing-cost">待补充</span>
+      <div v-if="!visible.length" class="empty compact">
+        <ShieldCheck :size="26" />
+        <h3>{{ tasks.length ? "这个分类下暂无待办" : "近期没有待处理日期" }}</h3>
+        <button v-if="tasks.length" class="text-button" @click="filter = 'all'">查看全部待办</button>
+        <p v-else>填写付款日或实际到期日后，会在这里提醒。</p>
       </div>
-      <button v-if="freeServers.has(task.serverId)" class="button secondary task-payment" @click="emit('open', task.serverId)">查看详情<ArrowUpRight :size="13" /></button>
-      <button v-else class="button secondary task-payment" @click="emit('pay', task.serverId)">登记付款<ArrowUpRight :size="13" /></button>
-    </div>
-    <div v-if="!visible.length" class="empty compact">
-      <ShieldCheck :size="26" />
-      <h3>{{ tasks.length ? "这个分类下暂无待办" : "近期没有待处理日期" }}</h3>
-      <button v-if="tasks.length" class="text-button" @click="filter = 'all'">查看全部待办</button>
-      <p v-else>填写付款日或实际到期日后，会在这里提醒。</p>
-    </div>
-    <footer class="reminder-note"><BellRing :size="13" />日期按 {{ timezone }} 计算，自动续费仍需核实扣款结果。</footer>
-  </section>
+      <footer class="reminder-note"><BellRing :size="13" />日期按 {{ timezone }} 计算，自动续费仍需核实扣款结果。</footer>
+    </section>
+  </SectionTabs>
 
   <section v-if="!demo" class="panel notification-panel">
     <header class="panel-header">

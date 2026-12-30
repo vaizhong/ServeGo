@@ -116,6 +116,17 @@
 ServeGo 不执行远程命令，也不会替你向服务商付款。
 
 <details>
+<summary>开发版预览 · 查看续费月历和每月付款计划</summary>
+
+在 `main` 分支[从源码运行](#source)，打开「续费提醒 → 续费月历」。点击月份跳到有安排的月份，点选日期核对当天事项。「导出日历」默认导出所选整月。上方 `v0.1.0-rc.1` 安装包和 Docker 示例尚未包含此功能。
+
+![续费月历中 6 个事项对应 3 笔固定付款，人民币和美元分别合计](docs/images/renewal-planner.png)
+
+图中 `build-hk` 在 5 日付款、8 日到期，198 元只计一次。`metrics-sg` 按量计费，月预算不计入计划付款。月历只展示已填写的日期，不推算以后的账期。
+
+</details>
+
+<details>
 <summary>查看续费核对、导入预览和手机界面</summary>
 
 ![续费提醒中并排显示上次实付、付款日与服务到期日](docs/images/renewals.png)
@@ -173,6 +184,8 @@ edge-01,Example,Tokyo,192.0.2.10;2001:db8::10,JPY,880,monthly,2028-02-28,2028-02
 数据库内的名称、地址和普通备注可直接读取，请勿在这些字段中填写秘密信息。CSV 和日历均为明文，不能作为整库备份。[查看恢复、升级与密钥轮换步骤](docs/deployment.md)。
 
 </details>
+
+<a name="source"></a>
 
 <details>
 <summary>从源码运行</summary>
