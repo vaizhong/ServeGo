@@ -35,15 +35,17 @@
 
 ## 各平台下载
 
-[v0.1.0-rc.1 · 预发布版](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.1) · [源码与 Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/SHA256SUMS) · [全部版本](https://github.com/vaizhong/ServeGo/releases)
+[v0.1.0-rc.2 · 预发布版](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.2) · [源码与 Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/SHA256SUMS) · [全部版本](https://github.com/vaizhong/ServeGo/releases)
 
 | 平台 | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_windows_amd64.zip) | — |
-| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_linux_arm64.tar.gz) |
-| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.1/servego_0.1.0-rc.1_darwin_arm64.tar.gz) |
+| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_windows_amd64.zip) | — |
+| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_linux_arm64.tar.gz) |
+| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_darwin_arm64.tar.gz) |
 
 各平台包内含可执行文件、示例 CSV 和使用手册。解压前请[核对 SHA-256](docs/releasing.md)。程序尚未签名，macOS 包未做公证或实机验证。
+
+**从 RC1 升级**　先[备份并核对原始密钥](docs/deployment.md#升级与回退)。单文件部署请停服后替换可执行文件，保留原有工作目录和启动参数。Docker 用户见[升级步骤](#docker-upgrade)。RC2 没有新增数据库迁移，已有实例无需再次运行 `init`。
 
 <a name="demo"></a>
 
@@ -55,7 +57,7 @@
 
 1. 在「续费提醒」找到 `edge-tokyo`，对照上次实付、付款日和到期日。点「登记付款 → 顺延一个账期」，核对新日期后保存。
 2. 在「服务器资产 → 导入 / 导出」选择包内的 [examples/servers.csv](examples/servers.csv)，预览三台机器。确认后再导入一次，查看重复行提示。
-3. 在「费用与账单」按币种核对预算和实付，或到「续费提醒」导出一次性 `.ics` 日历快照。
+3. 打开「续费提醒 → 续费月历」，点击「查看付款明细」找到刚才登记的付款。月历按原币分别汇总计划和实付，导出 `.ics` 时只包含提醒。
 
 **试用数据仅保存在内存中。** 按 `Ctrl+C` 退出，7 台示例机器、5 笔示例付款和你的更改都会清空。试用不读取正式库，禁用凭据写入、外部通知配置、加密备份和改密。请使用虚构信息，下载的文件会保留在设备上。
 
@@ -63,7 +65,7 @@
 
 ## Docker 一键部署
 
-**首次安装**会在本机从 `v0.1.0-rc.1` 源码构建镜像，创建一份可持久保存的单管理员台账。宿主机只需 Git、Bash 和支持 `docker compose up --wait` 的 Docker Compose，无需安装 Go 和 Node.js。
+**首次安装**会在本机从 `v0.1.0-rc.2` 源码构建镜像，创建一份可持久保存的单管理员台账。宿主机只需 Git、Bash 和支持 `docker compose up --wait` 的 Docker Compose，无需安装 Go 和 Node.js。
 
 1. 在宿主机上准备受信任的私网 HTTPS 入口，将请求反向代理到 `http://127.0.0.1:18880`。只想在本机体验时可先用[试用模式](#demo)。
 2. 在可写且没有 `servego` 子目录的位置，**将下面整段复制到 Bash**。出现 `HTTPS URL >` 时输入浏览器实际访问的地址，例如 `https://vps.example.net`。若有非默认端口请带上端口，不要带路径或末尾斜杠。
@@ -71,7 +73,7 @@
 ```bash
 (
   set -e
-  version=v0.1.0-rc.1
+  version=v0.1.0-rc.2
   read -rp 'HTTPS URL > ' origin
   [[ $origin =~ ^https://[^/[:space:]?#@]+$ ]] || { echo 'Expected https://host[:port]'; exit 1; }
 
@@ -89,6 +91,29 @@
 
 > [!IMPORTANT]
 > **已有实例不要重跑首次安装。** 数据库在 `servego/data/`，原始密钥在 `servego/secrets/master.key`。请分别保管加密备份、备份密码和原始密钥。备份文件不包含密钥。
+
+<a name="docker-upgrade"></a>
+
+<details>
+<summary>从 RC1 升级已有的 Docker 实例</summary>
+
+如果最初使用上方 Git 克隆方式部署，先完成备份，再在原来的 `servego` 仓库目录中执行。保留 `.env`、数据目录和密钥目录。服务会在新镜像构建完成后重启。
+
+```bash
+(
+  set -e
+  version=v0.1.0-rc.2
+  git fetch --depth 1 origin tag "$version"
+  git checkout --detach "$version"
+  docker compose build --build-arg VERSION="$version" servego
+  docker compose up -d --no-build --wait servego
+  docker compose exec -T servego servego version
+)
+```
+
+确认输出包含 `v0.1.0-rc.2`，登录后核对资产、账单和续费日期。
+
+</details>
 
 <details>
 <summary>查看状态、重新启动或补发初始化码</summary>
@@ -116,9 +141,9 @@
 ServeGo 不执行远程命令，也不会替你向服务商付款。
 
 <details>
-<summary>开发版预览 · 在月历上核对计划和实付</summary>
+<summary>在续费月历上核对计划和实付</summary>
 
-在 `main` 分支[从源码运行](#source)，打开「续费提醒 → 续费月历」。上方 `v0.1.0-rc.1` 安装包和 Docker 示例尚未包含这些功能。
+打开「续费提醒 → 续费月历」，选择月份，点选有标记的日期查看当天事项。再次点选或选择「查看全月」可返回整月列表。
 
 ![12 月续费月历，4 日和 18 日有实付记录，29 日和 31 日有付款安排](docs/images/renewal-planner.png)
 
@@ -145,7 +170,7 @@ ServeGo 不执行远程命令，也不会替你向服务商付款。
 
 ## 使用文档
 
-[部署与恢复](docs/deployment.md) · [CSV 字段与日历](docs/transfer.md) · [安全说明](SECURITY.md)
+[部署与恢复](docs/deployment.md) · [CSV 字段与日历](docs/transfer.md) · [安全说明](SECURITY.md) · [从源码运行](#source)
 
 <details>
 <summary>单文件部署与本机开发</summary>
