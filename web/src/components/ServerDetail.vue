@@ -46,14 +46,13 @@ const paymentPage = ref(1);
 const visiblePayments = computed(() =>
   payments.value.slice((paymentPage.value - 1) * 5, paymentPage.value * 5),
 );
-watch(payments, async (current, previous) => {
-  paymentPage.value = 1;
-  if (current.length > previous.length) {
-    success.value = "付款记录已保存";
-    await nextTick();
-    feedback.value?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
-});
+watch(payments, () => { paymentPage.value = 1; });
+async function showPaymentSaved() {
+  success.value = "付款记录已保存";
+  await nextTick();
+  feedback.value?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+defineExpose({ showPaymentSaved });
 async function load() {
   recordsLoading.value = true;
   loadError.value = "";

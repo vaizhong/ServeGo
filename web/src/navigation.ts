@@ -16,5 +16,7 @@ export function readLocation(hash: string) {
     ? settingsSections.find((item) => item.id === section)?.id ?? "notifications"
     : "notifications";
   const reminderMonth = view === "reminders" && isScheduleMonth(section) ? section : "";
-  return { view, settingsSection, reminderMonth };
+  const billingPeriod = view === "billing" && (isScheduleMonth(section) ||
+    (section.length === 4 && isScheduleMonth(section + "-01"))) ? section : "";
+  return { view, settingsSection, reminderMonth, billingPeriod };
 }

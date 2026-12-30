@@ -6,6 +6,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  useTemplateRef,
   watch,
 } from "vue";
 import {
@@ -27,7 +28,8 @@ import {
   RefreshCw,
 } from "@lucide/vue";
 import { getSession, message, request, setVerification } from "./api";
-import { today } from "./format";
+import { providerRegion } from "./format";
+import { paymentPeriodLabel, paymentsInPeriod, paymentTotals } from "./paymentPresentation";
 import { portfolioCosts } from "./serverPresentation";
 import type { Payment, ReminderData, Server, Session } from "./models";
 import AuthView from "./components/AuthView.vue";
@@ -60,6 +62,7 @@ const reminderData = ref<ReminderData>({ events: [], deliveries: [] });
 const view = ref("assets");
 const settingsSection = ref<SettingsSection>("notifications");
 const reminderMonth = ref("");
+const billingPeriod = ref("");
 const authError = ref("");
 const query = ref("");
 const statusFilter = ref("active");
@@ -73,6 +76,7 @@ const formOpen = ref(false);
 const transferOpen = ref(false);
 const editing = ref<Server>();
 const selectedID = ref("");
+const serverDetail = useTemplateRef("serverDetail");
 const payingID = ref("");
 const selected = computed(() =>
   servers.value.find((s) => s.id === selectedID.value),
@@ -89,7 +93,7 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   assets: { title: "服务器资产", subtitle: "配置、凭据和续费，一处管理。" },
   billing: {
     title: "费用与账单",
-    subtitle: "按币种核对年度预算和实际付款。",
+    subtitle: "按原币核对预算和实际付款。",
   },
   reminders: { title: "续费提醒", subtitle: "核对待办，按月查看付款与到期日。" },
   settings: { title: "系统设置", subtitle: "管理通知、安全和数据备份。" },
@@ -129,25 +133,17 @@ function sortAssets(key: ServerSort["key"]) {
 }
 const costs = computed(() => portfolioCosts(servers.value));
 const pricesComplete = computed(() => missingPriceOnly.value && costs.value.missing === 0);
-const year = computed(() =>
-  today(session.value?.timezone ?? "Asia/Singapore").slice(0, 4),
-);
-const paidTotals = computed(() => {
-  const totals: Record<string, number> = {};
-  for (const p of payments.value.filter((p) =>
-    p.paid_on.startsWith(year.value),
-  ))
-    totals[p.currency] = (totals[p.currency] || 0) + p.amount_minor;
-  return Object.entries(totals).sort(([left], [right]) =>
-    left.localeCompare(right),
-  );
-});
+const paidTotals = computed(() => paymentTotals(paymentsInPeriod(payments.value, billingPeriod.value)));
 
 function hashChange() {
   const location = readLocation(window.location.hash);
   view.value = location.view;
   settingsSection.value = location.settingsSection;
   reminderMonth.value = location.reminderMonth;
+  billingPeriod.value = location.billingPeriod;
+}
+function navigateBilling(period: string) {
+  window.location.hash = period ? `#billing/${period}` : "#billing";
 }
 function navigateReminders(month: string) {
   window.location.hash = month ? `#reminders/${month}` : "#reminders";
@@ -155,7 +151,7 @@ function navigateReminders(month: string) {
 function navigateSettings(section: SettingsSection) {
   window.location.hash = `#settings/${section}`;
 }
-watch([view, settingsSection, reminderMonth], () => {
+watch([view, settingsSection, reminderMonth, billingPeriod], () => {
   selectedID.value = "";
   payingID.value = "";
   formOpen.value = false;
@@ -183,7 +179,7 @@ async function load() {
     reminderData.value = r;
     loaded.value = true;
   } catch (err) {
-    error.value = message(err);
+    error.value = err instanceof TypeError ? "无法连接到服务，请检查网络后重试。" : message(err);
   } finally {
     loading.value = false;
   }
@@ -282,8 +278,9 @@ function openPayment(id: string) {
 }
 async function paymentSaved() {
   payingID.value = "";
+  if (serverDetail.value) serverDetail.value.showPaymentSaved();
+  else notify("付款记录已保存");
   await load();
-  notify("付款记录已保存");
 }
 function resetFilters() {
   query.value = "";
@@ -598,7 +595,7 @@ onBeforeUnmount(() => {
           :view="view"
           :costs="costs"
           :due="dueServers.size"
-          :year="year"
+          :paid-label="paymentPeriodLabel(billingPeriod)"
           :paid-totals="paidTotals"
           :servers="servers"
           @due="showAssetSubset('due')"
@@ -606,6 +603,8 @@ onBeforeUnmount(() => {
         />
         <KeepAlive><BillingView
           v-if="loaded && view === 'billing'"
+          :period="billingPeriod"
+          @period="navigateBilling"
           :servers="servers"
           :payments="payments"
           :timezone="session.timezone"
@@ -662,6 +661,7 @@ onBeforeUnmount(() => {
       wide
       @close="selectedID = ''"
       ><ServerDetail
+        ref="serverDetail"
         :key="selected.id"
         :server="selected"
         :demo="session.demo"
@@ -672,13 +672,18 @@ onBeforeUnmount(() => {
     /></Modal>
     <Modal
       v-if="payingServer"
+      class="payment-dialog"
       title="登记付款"
-      :subtitle="payingServer.name"
+      :subtitle="[payingServer.name, providerRegion(payingServer)].filter(Boolean).join(' · ')"
       :dismiss-on-backdrop="false"
       @close="payingID = ''"
       ><PaymentForm
         :key="payingServer.id"
         :server="payingServer"
+        :payments="payments"
+        :refreshing="loading"
+        :refresh-error="error"
+        @refresh="load"
         :timezone="session.timezone"
         @saved="paymentSaved"
         @cancel="payingID = ''"

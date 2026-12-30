@@ -116,13 +116,17 @@ If startup fails or the browser reports an untrusted origin, check that `SERVEGO
 ServeGo never executes remote commands or pays providers on your behalf.
 
 <details>
-<summary>Preview on main · Renewal calendar and monthly payment plan</summary>
+<summary>Preview on main · Compare scheduled and recorded payments</summary>
 
-[Build from source](#source) on `main` and open **Renewals → Calendar (续费提醒 → 续费月历)**. Use the month menu to jump to a scheduled month, then select a date to review its entries. **Export calendar (导出日历)** defaults to the entire month. The `v0.1.0-rc.1` downloads and Docker example above predate this feature.
+[Build from source](#source) on `main` and open **Renewals → Calendar (续费提醒 → 续费月历)**. The `v0.1.0-rc.1` downloads and Docker example above predate these features.
 
-![Six calendar entries with three fixed payments, totaled separately in CNY and USD](docs/images/renewal-planner.png)
+![December calendar with payments recorded on the 4th and 18th and scheduled for the 29th and 31st](docs/images/renewal-planner.png)
 
-Here `build-hk` has a payment on the 5th and expires on the 8th. Its CNY 198 charge counts once. The plan excludes the usage budget for `metrics-sg`. The calendar only shows dates you entered and never projects future cycles.
+In this example, December has two scheduled charges of CNY 198 and USD 6.50. Payments made on the 4th and 18th appear in a separate total by payment date and currency. Select **View payments (查看付款明细)** to check each entry for the month. The `.ics` export includes only reminders.
+
+<img src="docs/images/payment-review.png" width="460" alt="Payment form with the provider, last payment and both dates before and after advancing one cycle" />
+
+Check the provider and the last payment before saving. **Advance one cycle (顺延一个账期)** previews the next payment and expiry dates separately. You can restore both dates before saving. If the same server already has a payment for that date, amount and currency, ServeGo asks you to confirm the additional charge.
 
 </details>
 

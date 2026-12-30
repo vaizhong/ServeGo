@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { RenewalEvent } from "../src/models.ts";
-import { eventsInMonth, monthGrid, monthLabel, paymentPlan, shiftMonth } from "../src/renewalSchedule.ts";
+import type { Payment, RenewalEvent } from "../src/models.ts";
+import { eventsInMonth, monthGrid, monthLabel, monthlyAgenda, paymentPlan, shiftMonth } from "../src/renewalSchedule.ts";
 import { renewalCalendar } from "../src/renewalCalendar.ts";
 
 function event(id: string, date: string, fields: Partial<RenewalEvent> = {}): RenewalEvent {
@@ -24,11 +24,30 @@ test("calendar weeks start on Monday and month moves never inherit a day of mont
 test("the leap day cell contains all its dates in server order", () => {
   const payment = event("sg", "2028-02-29");
   const expiry = event("hk", "2028-02-29", { kind: "expiry" });
-  const grid = monthGrid("2028-02", [payment, expiry]);
+  const items = monthlyAgenda(paymentPlan([payment, expiry], new Map([["sg", "monthly"]])), []);
+  const grid = monthGrid("2028-02", items);
   assert.equal(grid.offset, 1);
   assert.equal(grid.days.length, 29);
-  assert.deepEqual(grid.days[28], { date: "2028-02-29", number: 29, events: [payment, expiry] });
-  assert.deepEqual(grid.days[27].events, []);
+  assert.deepEqual(grid.days[28], { date: "2028-02-29", number: 29, marks: items, paid: 0 });
+  assert.deepEqual(grid.days[28].marks.map((m) => m.name), ["sg", "hk"]);
+  assert.deepEqual(grid.days[27].marks, []);
+});
+
+test("paid markers on the same day as a reminder never settle, duplicate or leak into that reminder", async () => {
+  const events = [event("sg", "2028-02-29", { kind: "renewal" })];
+  const plan = paymentPlan(events, new Map([["sg", "monthly"]]));
+  const receipt = { id: "actual", server_id: "sg", server_name: "sg", currency: "USD", paid_on: "2028-02-29",
+    amount_minor: 600, note: "private invoice" } as Payment;
+  const items = monthlyAgenda(plan, [receipt, { ...receipt, id: "prior", paid_on: "2028-02-25" }]);
+  assert.deepEqual(items.map((item) => item.charge), ["paid", "fixed", "paid"]);
+  const grid = monthGrid("2028-02", items);
+  assert.equal(grid.days[24].paid, 1);
+  assert.equal(grid.days[28].paid, 1);
+  assert.equal(grid.days[28].marks.length, 2);
+  assert.deepEqual(plan.totals, [["USD", 650]]);
+  const exported = await renewalCalendar(events, false);
+  assert.equal(exported.match(/BEGIN:VEVENT/g)?.length, 1);
+  assert.doesNotMatch(exported, /20280225|private invoice|actual|实付/);
 });
 
 test("only payments and merged renewals contribute one exact price per currency", () => {

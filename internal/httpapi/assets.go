@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"servego/internal/assets"
 )
@@ -43,7 +44,7 @@ func (a *API) listPayments(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (a *API) recordPayment(w http.ResponseWriter, r *http.Request) error {
-	var p assets.Payment
+	var p assets.PaymentEntry
 	if err := decode(w, r, &p); err != nil {
 		return err
 	}
@@ -55,10 +56,19 @@ func (a *API) recordPayment(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if p.ConfirmedMatches < 0 {
+		return problem{400, "已核对的付款笔数无效"}
+	}
+	if p.ExpectedBilling != nil && p.ExpectedBilling.Currency != server.Billing.Currency {
+		return problem{409, assets.ErrPaymentConflict.Error()}
+	}
 	if p.Currency != server.Billing.Currency {
 		return problem{400, "付款币种应与当前账期币种一致"}
 	}
 	if err = a.Assets.RecordPayment(r.Context(), p); err != nil {
+		if errors.Is(err, assets.ErrPaymentConflict) {
+			return problem{409, err.Error()}
+		}
 		return err
 	}
 	writeJSON(w, 201, map[string]bool{"ok": true})

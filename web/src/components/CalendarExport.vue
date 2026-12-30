@@ -59,8 +59,8 @@ async function download() {
         </select>
       </label>
       <label class="include-names"><input v-model="includeNames" type="checkbox" />在日历标题中显示服务器名称</label>
-      <p v-if="selected.length">将导出 {{ selected.length }} 个全天事件，付款和到期在同一天时合并。文件不含地址、金额或凭据字段。</p>
-      <p v-else>这个范围内没有日期，请更换范围。</p>
+      <p v-if="selected.length">将导出 {{ selected.length }} 个全天提醒，付款和到期在同一天时合并。文件不含实付记录、地址、金额或凭据。</p>
+      <p v-else>这个范围内没有已设提醒。实付记录不会导出，请更换范围。</p>
       <p>这是一次性日历快照。修改账期后，已导入的日历不会自动更新。提醒时间由日历应用设置。</p>
       <p v-if="error" class="error-box" role="alert">{{ error }}</p>
       <footer class="form-footer">

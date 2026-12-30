@@ -1,3 +1,5 @@
+import type { Server } from "./models";
+
 export const currencies: Record<string, number> = {
   CNY: 2,
   USD: 2,
@@ -9,6 +11,9 @@ export const currencies: Record<string, number> = {
   AUD: 2,
   CAD: 2,
 };
+export function providerRegion(server: Pick<Server, "provider" | "region">) {
+  return [server.provider, server.region].filter(Boolean).join(" · ");
+}
 export const periods: Record<string, { label: string; months: number }> = {
   monthly: { label: "月付", months: 1 },
   quarterly: { label: "季付", months: 3 },
@@ -68,6 +73,7 @@ export const eventNames: Record<string, string> = {
   payment: "付款",
   expiry: "到期",
   renewal: "续费",
+  paid: "实付",
   test: "测试",
 };
 export function remaining(days: number): string {

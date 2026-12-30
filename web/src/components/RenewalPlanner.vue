@@ -2,9 +2,10 @@
 import { computed, ref, watch } from "vue";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight } from "@lucide/vue";
 import { eventNames, money, today } from "../format";
-import type { RenewalEvent } from "../models";
+import type { Payment, RenewalEvent } from "../models";
+import { paymentsInPeriod, paymentTotals } from "../paymentPresentation";
 import {
-  eventsInMonth, firstMonth, lastMonth, monthLabel, paymentPlan, shiftMonth,
+  eventsInMonth, firstMonth, lastMonth, monthlyAgenda, monthLabel, paymentPlan, shiftMonth,
 } from "../renewalSchedule";
 import RenewalMonthGrid from "./RenewalMonthGrid.vue";
 import TablePager from "./TablePager.vue";
@@ -12,26 +13,34 @@ import TablePager from "./TablePager.vue";
 const props = defineProps<{
   month: string;
   events: RenewalEvent[];
+  payments: Payment[];
   periods: ReadonlyMap<string, string>;
+  locations: ReadonlyMap<string, string>;
   timezone: string;
 }>();
 const emit = defineEmits<{ month: [value: string]; open: [id: string]; pay: [id: string] }>();
 const currentDate = computed(() => today(props.timezone));
 const currentMonth = computed(() => currentDate.value.slice(0, 7));
+const scheduled = computed(() => [...new Set(props.events.map((e) => e.due_on.slice(0, 7)))].sort());
+const nextScheduled = computed(() => scheduled.value.find((m) => m > props.month));
 const months = computed(() => [...new Set([
-  currentMonth.value, props.month, ...props.events.map((e) => e.due_on.slice(0, 7)),
+  currentMonth.value, props.month, ...scheduled.value, ...props.payments.map((p) => p.paid_on.slice(0, 7)),
 ])].sort());
 const dates = computed(() => eventsInMonth(props.events, props.month));
 const plan = computed(() => paymentPlan(dates.value, props.periods));
+const receipts = computed(() => paymentsInPeriod(props.payments, props.month));
+const paid = computed(() => paymentTotals(receipts.value));
+const showPaid = ref(true);
+const items = computed(() => monthlyAgenda(plan.value, showPaid.value ? receipts.value : []));
 const selected = ref("");
 const agendaHeading = ref<HTMLElement>();
 const page = ref(1);
 const agenda = computed(() => selected.value
-  ? plan.value.entries.filter(({ event }) => event.due_on === selected.value)
-  : plan.value.entries);
+  ? items.value.filter((item) => item.date === selected.value)
+  : items.value);
 const visible = computed(() => agenda.value.slice((page.value - 1) * 10, page.value * 10));
-watch(dates, (events) => {
-  if (!events.some((event) => event.due_on === selected.value)) selected.value = "";
+watch(items, (next) => {
+  if (!next.some((item) => item.date === selected.value)) selected.value = "";
 });
 watch(agenda, () => { page.value = 1; });
 watch(selected, (date) => {
@@ -58,9 +67,10 @@ watch(selected, (date) => {
             @click="emit('month', shiftMonth(month, 1))"><ChevronRight :size="17" /></button>
         </div>
       </header>
-      <RenewalMonthGrid v-model="selected" :events="dates" :month="month" :today="currentDate" />
+      <RenewalMonthGrid v-model="selected" :items="items" :month="month" :today="currentDate" />
       <footer class="calendar-note">
-        <span>点选有标记的日期查看当天事项。</span>
+        <label v-if="receipts.length"><input v-model="showPaid" type="checkbox" />显示实付记录</label>
+        <span v-else>点选有标记的日期查看当天事项。</span>
         <span>{{ timezone }}</span>
       </footer>
     </section>
@@ -80,6 +90,16 @@ watch(selected, (date) => {
           <span v-if="plan.counts.usage">按量计费 {{ plan.counts.usage }} 项</span>
           <span v-if="plan.counts.free">免费 {{ plan.counts.free }} 项</span>
         </p>
+        <div class="paid-summary">
+          <h3>全月实付<span class="count">{{ receipts.length }} 笔</span></h3>
+          <a v-if="receipts.length" :href="'#billing/' + month" class="text-button">查看付款明细<ArrowUpRight :size="13" /></a>
+          <div v-if="paid.length" class="paid-totals">
+            <strong v-for="[currency, amount] in paid" :key="currency">
+              {{ money(amount, currency) }} <small>{{ currency }}</small>
+            </strong>
+          </div>
+          <span v-else>暂无实付记录</span>
+        </div>
       </section>
 
       <section class="panel agenda">
@@ -90,33 +110,39 @@ watch(selected, (date) => {
           </h3>
           <button v-if="selected" class="text-button" @click="selected = ''">查看全月</button>
         </header>
-        <div v-for="{ event, charge } in visible" :key="event.server_id + event.kind" class="agenda-entry">
+        <div v-for="item in visible" :key="item.key" class="agenda-entry">
           <div class="when">
-            <time :datetime="event.due_on" :class="{ overdue: event.days < 0 }">{{ event.due_on.slice(5) }}</time>
-            <small :class="event.kind">{{ eventNames[event.kind] }}</small>
+            <time :datetime="item.date" :class="{ overdue: item.overdue }">{{ item.date.slice(5) }}</time>
+            <small :class="item.kind">{{ eventNames[item.kind] }}</small>
           </div>
           <div class="entry-info">
-            <button class="entry-name" @click="emit('open', event.server_id)">{{ event.name }}</button>
+            <div class="entry-heading">
+              <button class="entry-name" @click="emit('open', item.source.server_id)">{{ item.name }}</button>
+              <span v-if="locations.get(item.source.server_id)">{{ locations.get(item.source.server_id) }}</span>
+            </div>
             <div class="entry-cost">
-              <span v-if="charge === 'expiry'">仅到期提醒</span>
-              <span v-else-if="charge === 'free'">免费</span>
-              <span v-else-if="charge === 'usage'">按量计费</span>
-              <span v-else-if="charge === 'missing'">金额待补</span>
-              <span v-else>{{ money(event.amount_minor, event.currency) }} {{ event.currency }}</span>
-              <span v-if="event.auto_renew && charge !== 'expiry' && charge !== 'free'" class="auto">自动续费 · 待核对</span>
-              <span v-if="event.days < 0" class="overdue">已逾期</span>
+              <span v-if="item.charge === 'expiry'">仅到期提醒</span>
+              <span v-else-if="item.charge === 'free'">免费</span>
+              <span v-else-if="item.charge === 'usage'">按量计费</span>
+              <span v-else-if="item.charge === 'missing'">金额待补</span>
+              <span v-else>{{ money(item.source.amount_minor, item.source.currency) }} {{ item.source.currency }}</span>
+              <span v-if="item.canPay && item.autoRenew" class="auto">自动续费 · 待核对</span>
+              <span v-if="item.overdue" class="overdue">已逾期</span>
             </div>
           </div>
-          <button v-if="charge === 'free' || charge === 'expiry'" class="text-button"
-            @click="emit('open', event.server_id)">查看详情<ArrowUpRight :size="13" /></button>
-          <button v-else class="button secondary" @click="emit('pay', event.server_id)">
+          <button v-if="!item.canPay" class="text-button"
+            @click="emit('open', item.source.server_id)">查看详情<ArrowUpRight :size="13" /></button>
+          <button v-else class="button secondary" @click="emit('pay', item.source.server_id)">
             登记付款<ArrowUpRight :size="13" />
           </button>
         </div>
         <div v-if="!agenda.length" class="empty compact">
           <CalendarDays :size="25" />
-          <h3>这个月没有已设日期</h3>
-          <p>月历只显示在用服务器已填写的付款日和到期日。</p>
+          <h3>这个月没有已设提醒</h3>
+          <p>在用服务器的付款日和到期日会显示在这里。</p>
+          <button v-if="nextScheduled" class="text-button next-scheduled" @click="emit('month', nextScheduled)">
+            下一次安排 · {{ monthLabel(nextScheduled) }}<ChevronRight :size="14" />
+          </button>
         </div>
         <TablePager v-if="agenda.length > 10" v-model:page="page" :total="agenda.length" />
       </section>
@@ -151,12 +177,23 @@ watch(selected, (date) => {
   border-top: 1px solid var(--line); padding: 12px 16px;
   font-size: 12px; color: var(--muted); line-height: 1.6;
 }
+.calendar-note label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.calendar-note input { margin: 0; }
 .plan-column { display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .total-panel { padding: 16px 18px; }
 .amounts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 10px; color: var(--accent-strong); font-size: 21px; }
 .amounts small { font-weight: 500; color: #536774; }
 .total-panel p { margin-top: 7px; font-size: 12px; color: var(--muted); line-height: 1.65; }
 .total-panel .excluded { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #865621; }
+.paid-summary {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between;
+  margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--line);
+}
+.paid-summary > span { color: var(--muted); font-size: 12px; }
+.paid-summary a, .next-scheduled { color: var(--accent-strong); }
+.paid-totals { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 4px 20px; color: #34495a; font-size: 16px; }
+.paid-totals small { color: var(--muted); font-weight: 400; }
+.next-scheduled { margin-top: 12px; }
 .agenda-entry {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
   gap: 16px; border-top: 1px solid #e8efef; padding: 14px 16px;
@@ -165,6 +202,9 @@ watch(selected, (date) => {
 .when small { background: var(--accent-soft); color: var(--accent-strong); font-size: 11px; padding: 2px 7px; border-radius: 4px; }
 .when .payment { background: #eaf1fb; color: #325f99; }
 .when .expiry { background: #fbf3e5; color: #8d571b; }
+.when .paid { background: #f1edfc; color: #63469a; }
+.entry-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; }
+.entry-heading span { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .entry-name { border: 0; background: none; padding: 0; text-align: left; color: #193b41; font-weight: 600; overflow-wrap: anywhere; }
 .entry-name:hover { text-decoration: underline; }
 .entry-cost { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 5px; font-size: 12px; color: var(--muted); }

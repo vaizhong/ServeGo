@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onDeactivated, ref, watch } from "vue";
+import { computed, onActivated, onDeactivated, ref, watch } from "vue";
 import {
   ArrowUpRight,
   ChevronRight,
@@ -8,7 +8,8 @@ import {
   Wallet,
   X,
 } from "@lucide/vue";
-import { money, periods, today } from "../format";
+import { money, periods, providerRegion, today } from "../format";
+import { paymentPeriodLabel, paymentPeriods, paymentsInPeriod, paymentTotals } from "../paymentPresentation";
 import type { Payment, Server } from "../models";
 import { matchesServerQuery } from "../serverList";
 import Modal from "./Modal.vue";
@@ -19,68 +20,58 @@ const props = defineProps<{
   servers: Server[];
   payments: Payment[];
   timezone: string;
+  period: string;
 }>();
-const emit = defineEmits<{ open: [id: string]; pay: [id: string] }>();
+const emit = defineEmits<{ open: [id: string]; pay: [id: string]; period: [value: string] }>();
 const query = ref("");
-const year = ref("");
 const currency = ref("");
 const page = ref(1);
 const pickerOpen = ref(false);
 const pickerQuery = ref("");
 onDeactivated(() => { pickerOpen.value = false; });
-const years = computed(() =>
-  [
-    ...new Set([
-      today(props.timezone).slice(0, 4),
-      ...props.payments.map((p) => p.paid_on.slice(0, 4)),
-    ]),
-  ]
-    .sort()
-    .reverse(),
+onActivated(() => {
+  // A calendar link must show the whole month, even if this view was cached.
+  if (props.period.length === 7) {
+    query.value = "";
+    currency.value = "";
+    page.value = 1;
+  }
+});
+const options = computed(() =>
+  paymentPeriods(props.payments, today(props.timezone).slice(0, 4), props.period),
 );
+const locations = computed(() => new Map(props.servers.map((s) => [s.id, providerRegion(s)])));
 const currencies = computed(() =>
   [...new Set(props.payments.map((p) => p.currency))].sort(),
 );
-const filtered = computed(() =>
-  props.payments
-    .filter(
-      (p) =>
-        (!year.value || p.paid_on.startsWith(year.value)) &&
-        (!currency.value || p.currency === currency.value) &&
-        (!query.value.trim() ||
-          `${p.server_name} ${p.note}`
-            .toLowerCase()
-            .includes(query.value.trim().toLowerCase())),
-    )
-    .sort(
-      (a, b) =>
-        b.paid_on.localeCompare(a.paid_on) || b.created_at - a.created_at,
-    ),
-);
+const periodPayments = computed(() => paymentsInPeriod(props.payments, props.period));
+const filtered = computed(() => {
+  const term = query.value.trim().toLowerCase();
+  return periodPayments.value.filter((payment) => {
+    if (currency.value && payment.currency !== currency.value) return false;
+    if (!term) return true;
+    const location = locations.value.get(payment.server_id);
+    return [payment.server_name, location, payment.note].join(" ").toLowerCase().includes(term);
+  });
+});
 const visible = computed(() =>
   filtered.value.slice((page.value - 1) * 10, page.value * 10),
 );
-const totals = computed(() => {
-  const result: Record<string, number> = {};
-  for (const payment of filtered.value)
-    result[payment.currency] =
-      (result[payment.currency] || 0) + payment.amount_minor;
-  return Object.entries(result).sort(([a], [b]) => a.localeCompare(b));
-});
+const totals = computed(() => paymentTotals(filtered.value));
 const activeServers = computed(() => props.servers.filter((server) => server.status === "active"));
 const filteredServers = computed(() =>
   activeServers.value.filter((server) => matchesServerQuery(server, pickerQuery.value)),
 );
 const hasFilters = computed(
-  () => !!(query.value || year.value || currency.value),
+  () => !!(query.value || props.period || currency.value),
 );
 watch(
-  [query, year, currency, () => props.payments.length],
+  [query, () => props.period, currency, () => props.payments.length],
   () => (page.value = 1),
 );
 function reset() {
   query.value = "";
-  year.value = "";
+  emit("period", "");
   currency.value = "";
 }
 function pickServer(id: string) {
@@ -100,7 +91,11 @@ function openPicker() {
         <h3>
           付款记录<span class="count">{{ filtered.length }}</span>
         </h3>
-        <p>记录已经支付的费用</p>
+        <p v-if="period.length === 7" class="month-link">
+          {{ paymentPeriodLabel(period) }}实付
+          <a :href="'#reminders/' + period" class="text-button">查看续费月历<ArrowUpRight :size="13" /></a>
+        </p>
+        <p v-else>记录已经支付的费用</p>
       </div>
       <button v-if="payments.length && activeServers.length" class="button primary" @click="openPicker">
         <Plus :size="16" />登记付款
@@ -111,7 +106,7 @@ function openPicker() {
         ><Search :size="17" /><input
           v-model="query"
           aria-label="搜索付款记录"
-          placeholder="搜索服务器或付款备注…" /><button
+          placeholder="搜索服务器、服务商、地区或备注…" /><button
           v-if="query"
           class="icon-button"
           aria-label="清除付款搜索"
@@ -120,11 +115,14 @@ function openPicker() {
           <X :size="14" /></button
       ></label>
       <div class="table-filters">
-        <select v-model="year" aria-label="付款年份">
-          <option value="">全部年份</option>
-          <option v-for="value in years" :key="value" :value="value">
-            {{ value }} 年
-          </option></select
+        <select :value="period" aria-label="付款时段" @change="emit('period', ($event.target as HTMLSelectElement).value)">
+          <option value="">全部日期</option>
+          <optgroup v-for="option in options" :key="option.year" :label="option.year + ' 年'">
+            <option :value="option.year">{{ option.year }} 全年</option>
+            <option v-for="month in option.months" :key="month" :value="month">
+              {{ paymentPeriodLabel(month) }}
+            </option>
+          </optgroup></select
         ><select v-model="currency" aria-label="付款币种">
           <option value="">全部币种</option>
           <option v-for="value in currencies" :key="value" :value="value">
@@ -154,9 +152,10 @@ function openPicker() {
               >
                 <span>{{ payment.server_name }}</span
                 ><ArrowUpRight :size="13" /></button
-              ><span class="cell-sub payment-note" :title="payment.note">{{
-                payment.note || "服务器付款"
-              }}</span>
+              ><span v-if="locations.get(payment.server_id)" class="cell-sub payment-note" :title="locations.get(payment.server_id)">
+                {{ locations.get(payment.server_id) }}
+              </span>
+              <span v-if="payment.note" class="cell-sub payment-note" :title="payment.note">{{ payment.note }}</span>
             </td>
             <td class="payment-date">
               <span class="mobile-field-label">付款日期</span
@@ -179,7 +178,7 @@ function openPicker() {
     <div v-else-if="hasFilters" class="empty compact">
       <Search :size="26" />
       <h3>没有找到匹配的付款</h3>
-      <p>试试其他关键词、年份或币种。</p>
+      <p>试试其他关键词、时段或币种。</p>
       <button class="button secondary" @click="reset">清除筛选</button>
     </div>
     <div v-else class="empty">
@@ -255,6 +254,8 @@ function openPicker() {
 </template>
 
 <style scoped>
+.month-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.month-link a { color: var(--accent-strong); }
 .payment-table td {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -396,7 +397,7 @@ function openPicker() {
   }
   .payment-table tr {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px;
     padding: 14px 0;
     border-bottom: 1px solid #edf0f4;

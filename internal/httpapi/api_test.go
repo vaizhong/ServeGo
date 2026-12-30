@@ -106,7 +106,10 @@ func TestPersonalManagementLifecycle(t *testing.T) {
 		t.Fatal("plaintext persisted")
 	}
 	call("POST", "/credentials/"+credential.ID+"/reveal", nil, 200, api.Origin)
-	call("POST", "/servers/"+node.ID+"/payments", map[string]any{"amount_minor": 12000, "currency": "JPY", "paid_on": "2026-12-09", "next_due_on": "2028-01-31", "expires_on": "2028-02-01", "note": "annual"}, 201, api.Origin)
+	charge := map[string]any{"amount_minor": 12000, "currency": "JPY", "paid_on": "2026-12-09", "next_due_on": "2028-01-31", "expires_on": "2028-02-01", "note": "annual"}
+	call("POST", "/servers/"+node.ID+"/payments", charge, 201, api.Origin)
+	charge["next_due_on"] = "2029-01-31"
+	call("POST", "/servers/"+node.ID+"/payments", charge, 409, api.Origin)
 	updated, err := store.Get(ctx, node.ID)
 	if err != nil || updated.Billing.DueOn != "2028-01-31" {
 		t.Fatalf("renewal not updated: %v", err)

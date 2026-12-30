@@ -7,7 +7,7 @@ const props = defineProps<{
   view: string;
   costs: PortfolioCosts;
   due: number;
-  year: string;
+  paidLabel: string;
   paidTotals: [string, number][];
   servers: Server[];
 }>();
@@ -45,7 +45,7 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
         </p>
       </div>
       <div>
-        <span>每月支出<span class="metric-suffix"> · 预算</span></span
+        <span>月均预算</span
         ><strong v-for="budget in costs.budgets" :key="budget.currency"
           >{{ money(budget.monthly, budget.currency) }}
           <small>{{ budget.currency }}</small></strong
@@ -53,14 +53,14 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
         <p v-if="costs.state === 'empty'">暂无在用资产</p>
       </div>
       <div>
-        <span>预计年度支出</span
+        <span>预计年费</span
         ><strong v-for="budget in costs.budgets" :key="budget.currency"
           >{{ money(budget.annual, budget.currency) }}
           <small>{{ budget.currency }}</small></strong
         ><strong v-if="!costs.budgets.length">{{ emptyBudgetLabel }}</strong>
       </div>
-      <div v-if="view !== 'assets'">
-        <span>{{ year }} 年已付</span
+      <div v-if="view === 'billing'" class="paid-metric">
+        <span>{{ paidLabel }}实付</span
         ><strong v-for="[code, total] in paidTotals" :key="code"
           >{{ money(total, code) }} <small>{{ code }}</small></strong
         ><strong v-if="!paidTotals.length" class="no-paid-records">暂无记录</strong>
@@ -123,11 +123,13 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
   font-size: 12px;
 }
 .summary-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 18px;
   margin-top: 12px;
 }
+.summary-metrics > div { flex: 1 1 0; min-width: min-content; }
+.paid-metric > span { white-space: nowrap; }
 .summary-metrics > div > span {
   display: block;
   color: #656d78;
@@ -135,7 +137,11 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
   margin-bottom: 6px;
 }
 .summary-metrics strong {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 4px;
+  white-space: nowrap;
   font-size: 20px;
   line-height: 1.35;
   color: #173c39;
@@ -171,16 +177,16 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
   color: #858d97;
   margin-top: 5px;
 }
-.metric-suffix {
-  font-size: 11px;
-  color: #8a919c;
-}
 .region-costs {
+  display: grid;
+  grid-template-columns: 115px minmax(0, 1fr) minmax(75px, max-content);
+  column-gap: 12px;
   border-top: 1px solid #e5e7eb;
   margin-top: 12px;
   padding-top: 12px;
 }
 .chart-heading {
+  grid-column: 1 / -1;
   font-size: 12px;
   margin-bottom: 9px;
 }
@@ -194,8 +200,8 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
 }
 .region-cost {
   display: grid;
-  grid-template-columns: 115px minmax(0, 1fr) 75px;
-  gap: 12px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   margin-top: 7px;
   font-size: 12px;
@@ -242,10 +248,8 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
     padding: 0 0 0 22px;
     border-top: 0;
     border-left: 1px solid #e5e7eb;
-  }
-  .region-cost {
-    grid-template-columns: 90px minmax(0, 1fr) 65px;
-    gap: 10px;
+    grid-template-columns: 90px minmax(0, 1fr) minmax(65px, max-content);
+    column-gap: 10px;
   }
 }
 @media (max-width: 700px) {
@@ -268,9 +272,11 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
   .summary-metrics p {
     font-size: 10px;
   }
+  .region-costs {
+    grid-template-columns: 85px minmax(0, 1fr) minmax(65px, max-content);
+    column-gap: 9px;
+  }
   .region-cost {
-    grid-template-columns: 85px minmax(0, 1fr) 65px;
-    gap: 9px;
     font-size: 11px;
   }
   .bar-track {
@@ -282,8 +288,14 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
   .summary-due {
     font-size: 11px;
   }
-  .metric-suffix {
-    display: none;
+  .summary-metrics .paid-metric {
+    order: -1;
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 16px;
   }
+  .summary-metrics .paid-metric > span { flex-basis: 100%; margin: 0; }
+  .paid-metric strong + strong { margin-top: 0; }
 }
 </style>

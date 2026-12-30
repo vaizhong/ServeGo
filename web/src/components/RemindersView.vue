@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { ArrowUpRight, BellRing, ShieldCheck } from "@lucide/vue";
 import type { Delivery, Payment, RenewalEvent, Server } from "../models";
-import { eventNames, money, remaining, timestamp, today } from "../format";
+import { eventNames, money, providerRegion, remaining, timestamp, today } from "../format";
 import { filterRenewalTasks, latestPayments, renewalTasks, type ReminderFilter } from "../reminderPresentation";
 import RenewalPlanner from "./RenewalPlanner.vue";
 import SectionTabs from "./SectionTabs.vue";
@@ -24,6 +24,7 @@ function switchSection(section: string) {
 }
 const filter = ref<ReminderFilter>("all");
 const periods = computed(() => new Map(props.servers.map((server) => [server.id, server.billing.period])));
+const locations = computed(() => new Map(props.servers.map((s) => [s.id, providerRegion(s)])));
 const tasks = computed(() => renewalTasks(props.events));
 const lastPaid = computed(() => latestPayments(props.payments));
 const visible = computed(() => filterRenewalTasks(tasks.value, filter.value).map((task) => ({
@@ -45,7 +46,8 @@ const deliveryLabels: Record<string, string> = {
 <template>
   <SectionTabs label="续费视图" :items="sections" :model-value="month ? 'calendar' : 'tasks'"
     @update:model-value="switchSection">
-    <RenewalPlanner v-if="month" :month="month" :events="events" :periods="periods" :timezone="timezone"
+    <RenewalPlanner v-if="month" :month="month" :events="events" :payments="payments" :periods="periods"
+      :locations="locations" :timezone="timezone"
       @month="emit('month', $event)" @open="emit('open', $event)" @pay="emit('pay', $event)" />
     <section v-else class="panel reminder-panel">
       <header class="panel-header reminder-heading">
@@ -62,6 +64,7 @@ const deliveryLabels: Record<string, string> = {
         <div class="task-information">
           <div class="task-title">
             <button @click="emit('open', task.serverId)">{{ task.name }}</button>
+            <span v-if="locations.get(task.serverId)" class="task-location">{{ locations.get(task.serverId) }}</span>
             <span :class="['deadline-state', { overdue: task.focus.days < 0, soon: task.focus.days >= 0 && task.focus.days <= 7 }]">
               {{ remaining(task.focus.days) }}
             </span>
@@ -148,6 +151,7 @@ const deliveryLabels: Record<string, string> = {
   font-size: 14px; font-weight: 600; color: #193b41; overflow-wrap: anywhere;
 }
 .task-title > button:hover { text-decoration: underline; }
+.task-location { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .deadline-state { font-size: 11px; color: #6b798d; white-space: nowrap; }
 .overdue { color: #ac4238; }
 .deadline-state.overdue { background: #fff0ed; padding: 3px 6px; border-radius: 4px; }

@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { RenewalEvent } from "../models";
+import { Check } from "@lucide/vue";
 import { eventNames } from "../format";
-import { monthGrid, monthLabel } from "../renewalSchedule";
+import { monthGrid, monthLabel, type CalendarMark } from "../renewalSchedule";
 
 const props = defineProps<{
   month: string;
   today: string;
-  events: RenewalEvent[];
+  items: CalendarMark[];
 }>();
 const selected = defineModel<string>({ required: true });
-const grid = computed(() => monthGrid(props.month, props.events));
+const grid = computed(() => monthGrid(props.month, props.items));
 const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+
+function dayLabel(day: (typeof grid.value.days)[number]) {
+  if (day.marks.length === 1) {
+    const item = day.marks[0];
+    return day.date + "，" + eventNames[item.kind] + " " + item.name;
+  }
+  return day.date + "，" + day.marks.length + " 项" + (day.paid ? "，实付 " + day.paid + " 笔" : "");
+}
 </script>
 
 <template>
@@ -19,15 +27,15 @@ const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
     <span v-for="day in weekdays" :key="day" class="weekday">{{ day }}</span>
     <span v-for="i in grid.offset" :key="i" aria-hidden="true"></span>
     <template v-for="day in grid.days" :key="day.date">
-      <button v-if="day.events.length" type="button" class="day scheduled"
-        :class="day.events.length > 1 ? 'multiple' : day.events[0].kind"
-        :aria-label="day.date + '，' + (day.events.length > 1 ? day.events.length + ' 项' :
-          eventNames[day.events[0].kind] + ' ' + day.events[0].name)"
+      <button v-if="day.marks.length" type="button" class="day scheduled"
+        :class="day.marks.length > 1 ? 'multiple' : day.marks[0].kind"
+        :aria-label="dayLabel(day)"
         :aria-current="day.date === today ? 'date' : undefined"
         :aria-pressed="day.date === selected"
         @click="selected = day.date === selected ? '' : day.date">
         <span>{{ day.number }}</span>
-        <small>{{ day.events.length > 1 ? day.events.length + ' 项' : eventNames[day.events[0].kind] }}</small>
+        <small>{{ day.marks.length > 1 ? day.marks.length + ' 项' : eventNames[day.marks[0].kind] }}</small>
+        <Check v-if="day.paid && day.marks.length > 1" class="paid-check" :size="12" :stroke-width="3" aria-hidden="true" />
       </button>
       <time v-else class="day" :datetime="day.date" :aria-current="day.date === today ? 'date' : undefined">
         <span>{{ day.number }}</span>
@@ -63,7 +71,9 @@ const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
 .scheduled { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
 .payment { background: #eaf1fb; color: #325f99; }
 .expiry { background: #fbf3e5; color: #8d571b; }
-.multiple { background: #efedfa; color: #624c93; }
+.multiple { position: relative; background: #e8eef3; color: #365069; }
+.paid { background: #f1edfc; color: #63469a; }
+.paid-check { position: absolute; top: 3px; right: 4px; color: #63469a; }
 .day small { font-size: 11px; line-height: 15px; white-space: nowrap; }
 .scheduled:hover { border-color: currentColor; }
 .day[aria-current] span {
@@ -77,5 +87,6 @@ const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
   .month-grid { gap: 3px; padding: 0 10px 12px; }
   .day { height: 48px; padding-top: 4px; gap: 1px; font-size: 13px; }
   .day small { font-size: 10px; }
+  .paid-check { width: 9px; right: 1px; top: 0; }
 }
 </style>

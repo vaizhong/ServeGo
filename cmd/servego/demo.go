@@ -102,7 +102,7 @@ func seedDemo(ctx context.Context, store assets.Store, now time.Time) error {
 				PaidOn: date(node.lastPaid), NextDueOn: node.billing.DueOn, ExpiresOn: node.billing.ExpiresOn,
 				Note: "示例账单",
 			}
-			if err := store.RecordPayment(ctx, payment); err != nil {
+			if err := store.RecordPayment(ctx, assets.PaymentEntry{Payment: payment}); err != nil {
 				return err
 			}
 		}
