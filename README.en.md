@@ -28,8 +28,10 @@ One Go executable includes the Vue 3 interface and stores data locally in SQLite
 
 <picture>
   <source media="(max-width: 520px)" srcset="docs/images/mobile.png" />
-  <img src="docs/images/inventory.png" alt="ServeGo inventory showing costs and upcoming tasks for each VPS in date order" />
+  <img src="docs/images/inventory.png" alt="ServeGo inventory with monthly costs, payment or expiry dates and a payment button for each paid VPS" />
 </picture>
+
+This preview shows the `main` branch. [Explore the new inventory](#inventory-preview) · [Build from source](#source). The downloads and one-command deployment below still use `v0.1.0-rc.2`.
 
 <a name="download"></a>
 
@@ -140,6 +142,24 @@ If startup fails or the browser reports an untrusted origin, check that `SERVEGO
 
 ServeGo never executes remote commands or pays providers on your behalf.
 
+<a name="inventory-preview"></a>
+
+<details>
+<summary>Development preview · Find a server and check its renewal</summary>
+
+[Run the demo from source](#source) on `main` and open **Inventory (服务器资产)**.
+
+1. Press <kbd>/</kbd> to focus search and enter `东京 Northstar`. All space-separated terms must match, in any order. Press <kbd>Enter</kbd> to open the only result. Press <kbd>Esc</kbd> to close the details, then press it again in the search box to clear the query.
+2. Search for `2001:db8::10` and click the address to copy that IPv6 address. Select `+1` to see the other addresses on the same server.
+3. Choose **Upcoming (近期)** for overdue items and payments or expiries in the next 30 days. Each server counts once. Refine the list by provider, region or billing cycle. Budgets include active servers across all matching pages, grouped by currency. The CSV contains all matching pages.
+4. Select **Record payment (登记付款)** in the list or open the details to compare dates first. In this example, payment for `edge-tokyo` is due on December 29 and service expires on January 2.
+
+![Server details with the payment and service expiry dates side by side, two addresses, hardware and payment history](docs/images/server-detail.png)
+
+The editor previews monthly and projected annual costs. If both dates coincide, **Copy payment date (到期日同付款日)** fills in the expiry date once. You can still edit either date independently. If you close an edited server or payment form, you can choose to keep editing.
+
+</details>
+
 <details>
 <summary>Compare scheduled and recorded payments on the renewal calendar</summary>
 
@@ -162,7 +182,7 @@ Check the provider and the last payment before saving. **Advance one cycle (顺�
 
 ![Import preview for three servers showing currencies and dates](docs/images/transfer.png)
 
-<img src="docs/images/mobile.png" alt="Mobile inventory" width="320" />
+<img src="docs/images/mobile.png" alt="Mobile development preview with actions to copy an address and record a payment" width="320" />
 
 </details>
 

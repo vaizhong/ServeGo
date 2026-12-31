@@ -8,10 +8,12 @@ import {
   ref,
   watch,
 } from "vue";
-import { Copy, Eye, EyeOff, LockKeyhole, Plus, Trash2, Pencil } from "@lucide/vue";
+import { AlertCircle, Check, Copy, Eye, EyeOff, LockKeyhole, Plus, ReceiptText, Trash2, Pencil } from "@lucide/vue";
+import { useFeedback } from "../useFeedback";
 import { message, request, sensitive } from "../api";
 import { money, sshCommand } from "../format";
-import type { Credential, Payment, Server } from "../models";
+import type { Credential, Payment, RenewalEvent, Server } from "../models";
+import ServerBillingOverview from "./ServerBillingOverview.vue";
 import ServerInformation from "./ServerInformation.vue";
 import ServerInfoRow from "./ServerInfoRow.vue";
 import TablePager from "./TablePager.vue";
@@ -19,6 +21,7 @@ import PaymentDates from "./PaymentDates.vue";
 const props = defineProps<{
   demo: boolean;
   server: Server;
+  events: RenewalEvent[];
   payments: Payment[];
 }>();
 const emit = defineEmits<{ changed: []; edit: []; pay: [] }>();
@@ -27,8 +30,10 @@ const payments = computed(() => props.payments.filter((payment) => payment.serve
 const error = ref("");
 const success = ref("");
 const feedback = ref<HTMLParagraphElement>();
+const historySection = ref<HTMLElement>();
 const busy = ref(false);
 const credentialForm = ref(false);
+const credentialTitle = ref<HTMLInputElement>();
 const credential = reactive({
   id: "",
   title: "",
@@ -37,8 +42,7 @@ const credential = reactive({
 });
 const revealed = ref<Record<string, string>>({});
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-const copyState = ref("");
-let copyTimer: ReturnType<typeof setTimeout> | undefined;
+const { notice: copyState, copy } = useFeedback();
 const recordsLoaded = ref(false);
 const recordsLoading = ref(false);
 const loadError = ref("");
@@ -47,12 +51,12 @@ const visiblePayments = computed(() =>
   payments.value.slice((paymentPage.value - 1) * 5, paymentPage.value * 5),
 );
 watch(payments, () => { paymentPage.value = 1; });
-async function showPaymentSaved() {
-  success.value = "付款记录已保存";
+async function showSaved(text: string) {
+  success.value = text;
   await nextTick();
   feedback.value?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-defineExpose({ showPaymentSaved });
+defineExpose({ showSaved });
 async function load() {
   recordsLoading.value = true;
   loadError.value = "";
@@ -85,19 +89,8 @@ function visibility() {
 onMounted(() => document.addEventListener("visibilitychange", visibility));
 onBeforeUnmount(() => {
   clearSecrets();
-  clearTimeout(copyTimer);
   document.removeEventListener("visibilitychange", visibility);
 });
-async function copy(value: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-    copyState.value = "已复制";
-    clearTimeout(copyTimer);
-    copyTimer = setTimeout(() => (copyState.value = ""), 2000);
-  } catch {
-    error.value = "浏览器不允许访问剪贴板，请手动选择复制";
-  }
-}
 async function reveal(c: Credential, toClipboard = false) {
   error.value = "";
   busy.value = true;
@@ -151,7 +144,7 @@ async function saveCredential() {
     busy.value = false;
   }
 }
-function editCredential(c?: Credential) {
+async function editCredential(c?: Credential) {
   clearSecrets();
   Object.assign(
     credential,
@@ -160,6 +153,8 @@ function editCredential(c?: Credential) {
       : { id: "", title: "", kind: "password", secret: "" },
   );
   credentialForm.value = true;
+  await nextTick();
+  credentialTitle.value?.focus();
 }
 async function removeCredential(c: Credential) {
   if (!confirm(`确定删除凭据“${c.title}”？`)) return;
@@ -186,7 +181,9 @@ async function removeCredential(c: Credential) {
         :class="['badge', server.status === 'active' ? 'green' : 'muted']"
         >{{ server.status === "active" ? "使用中" : "已归档" }}</span
       >
-      <span class="copy-feedback" role="status">{{ copyState }}</span>
+      <span v-if="server.billing.period !== 'free'" class="auto-renew">
+        自动续费{{ server.billing.auto_renew ? "已开启" : "未开启" }}
+      </span>
       <div class="detail-actions">
         <button
           v-if="server.ssh_host"
@@ -209,6 +206,10 @@ async function removeCredential(c: Credential) {
       {{ loadError }}
       <button class="text-button" @click="load">重新加载凭据</button>
     </p>
+    <ServerBillingOverview :server="server" :events="events" />
+    <button v-if="payments.length" class="history-link" @click="historySection?.focus()">
+      <ReceiptText :size="14" />查看 {{ payments.length }} 笔付款记录
+    </button>
     <ServerInformation :server="server" @copy="copy">
       <template #credentials>
         <ServerInfoRow v-if="demo" label="登录凭据">试用环境不保存凭据</ServerInfoRow>
@@ -237,7 +238,7 @@ async function removeCredential(c: Credential) {
             <code v-else-if="revealed[c.id]" class="secret-text">{{
               revealed[c.id]
             }}</code><span v-else class="secret-mask" :title="c.title"
-              >••••••••••••••</span
+              >••••••••</span
             >
             <span class="credential-buttons"
               ><button
@@ -291,6 +292,7 @@ async function removeCredential(c: Credential) {
           <div class="field-grid">
             <label
               >名称<input
+                ref="credentialTitle"
                 v-model="credential.title"
                 required
                 maxlength="120"
@@ -338,17 +340,17 @@ async function removeCredential(c: Credential) {
               {{ busy ? "正在保存…" : "加密保存" }}
             </button>
           </div>
-        </form></template
-      >
+        </form>
+        <p v-if="!demo" class="detail-footnote">
+          <LockKeyhole :size="13" />查看凭据需验证身份，明文 30 秒后自动隐藏。
+        </p>
+      </template>
     </ServerInformation>
-    <p v-if="!demo" class="detail-footnote">
-      <LockKeyhole :size="13" />查看凭据需验证身份，明文 30 秒后自动隐藏。
-    </p>
     <div class="detail-payment-section">
-      <section class="detail-payment-history">
+      <section ref="historySection" class="detail-payment-history" aria-label="付款记录" tabindex="-1">
         <div class="detail-section-heading">
           <h3>
-            付款记录<span class="count">{{
+            <ReceiptText :size="16" />付款记录<span class="count">{{
               payments.length
             }}</span>
           </h3>
@@ -385,6 +387,11 @@ async function removeCredential(c: Credential) {
         />
       </section>
     </div>
+    <div class="copy-feedback" :role="copyState?.failed ? 'alert' : 'status'">
+      <span v-if="copyState" :class="{ failed: copyState.failed }">
+        <component :is="copyState.failed ? AlertCircle : Check" :size="14" />{{ copyState.text }}
+      </span>
+    </div>
   </div>
 </template>
 <style scoped>
@@ -392,9 +399,8 @@ async function removeCredential(c: Credential) {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #e5e7eb;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 .detail-actions {
   margin-left: auto;
@@ -406,10 +412,40 @@ async function removeCredential(c: Credential) {
   font-size: 12px;
   padding: 6px 10px;
 }
-.copy-feedback {
-  font-size: 11px;
-  color: #50836b;
+.auto-renew { color: var(--muted); font-size: 12px; }
+.history-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 -8px auto;
+  padding: 6px 2px;
+  color: var(--accent-strong);
+  font-size: 12px;
+  border: 0;
+  background: transparent;
 }
+.history-link:hover { text-decoration: underline; }
+.copy-feedback {
+  position: sticky;
+  bottom: 12px;
+  height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.copy-feedback span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #20333e;
+  color: white;
+  padding: 9px 15px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.copy-feedback .failed { background: #923a30; }
+.copy-feedback svg { flex: none; }
 .muted-value {
   color: #8b919a;
 }
@@ -418,9 +454,9 @@ async function removeCredential(c: Credential) {
 }
 .inline-credential {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
-  justify-content: flex-end;
-  gap: 10px;
+  gap: 4px 8px;
 }
 .secret-mask {
   font-size: 14px;
@@ -453,10 +489,10 @@ async function removeCredential(c: Credential) {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #8b929c;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.7;
-  margin-top: 14px;
+  margin-top: 7px;
 }
 .detail-entry-form {
   border: 1px solid #e2e6eb;
@@ -486,16 +522,19 @@ async function removeCredential(c: Credential) {
   margin-bottom: 9px;
 }
 .detail-section-heading h3 {
-  font-size: 14px;
-  color: #333d49;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #203e4a;
 }
-.detail-section-heading .count {
-  margin-left: 8px;
-}
+.detail-section-heading h3 svg { color: var(--accent-strong); }
+.detail-payment-history:focus-visible { outline: 2px solid #70b9ae; outline-offset: 4px; }
 .detail-payment-item {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  overflow-wrap: anywhere;
   padding: 10px 0;
   border-top: 1px solid #edf0f3;
   font-size: 13px;
@@ -519,11 +558,11 @@ async function removeCredential(c: Credential) {
 @media (max-width: 600px) {
   .detail-toolbar {
     gap: 7px;
-    flex-wrap: wrap;
-    padding-bottom: 10px;
+    margin-bottom: 10px;
   }
   .detail-actions {
     gap: 5px;
+    justify-content: flex-end;
   }
   .detail-actions .button {
     padding: 7px 8px;
@@ -534,10 +573,10 @@ async function removeCredential(c: Credential) {
   }
   .inline-credential {
     gap: 4px;
-    flex-wrap: wrap;
   }
   .credential-buttons .icon-button {
-    width: 24px;
+    width: 35px;
+    height: 36px;
   }
 }
 </style>

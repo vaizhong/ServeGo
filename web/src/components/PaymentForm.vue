@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import FormModal from "./FormModal.vue";
 import { computed, reactive, ref, watch } from "vue";
 import { AlertTriangle, RefreshCw } from "@lucide/vue";
 import type { Payment, Server } from "../models";
 import { ApiError, message, request } from "../api";
-import { money, periods, today } from "../format";
+import { money, periods, providerRegion, today } from "../format";
 import { matchingPayments, paymentAmount, paymentDraft, refreshDraft } from "../paymentDraft";
 import PaymentSchedule from "./PaymentSchedule.vue";
 
@@ -23,6 +24,9 @@ const reviewRequired = ref("");
 const reviewNote = ref("");
 const confirmed = ref(false);
 const billing = computed(() => props.server.billing);
+function hasChanges() {
+  return JSON.stringify(form) !== JSON.stringify(paymentDraft(billing.value, serviceDate));
+}
 const history = computed(() => props.payments.filter((p) => p.server_id === props.server.id));
 const latest = computed(() => history.value[0]);
 const matches = computed(() =>
@@ -70,58 +74,62 @@ async function submit() {
 </script>
 
 <template>
-  <form class="form-body payment-form" @submit.prevent="submit">
-    <div class="payment-reference">
-      <div>
-        <span>当前账期</span>
-        <strong v-if="billing.period === 'free'">免费</strong>
-        <strong v-else-if="billing.amount_minor">
-          {{ money(billing.amount_minor, billing.currency) }} {{ billing.currency }}
-        </strong>
-        <strong v-else>费用待补充</strong>
-        <small v-if="billing.period !== 'free'">{{ periods[billing.period].label }}{{ billing.auto_renew ? " · 自动续费" : "" }}</small>
+  <FormModal v-slot="{ cancel }" class="payment-dialog" title="登记付款"
+    :subtitle="[server.name, providerRegion(server)].filter(Boolean).join(' · ')"
+    :busy="busy" :has-changes="hasChanges" @cancel="emit('cancel')">
+    <form class="form-body payment-form" @submit.prevent="submit">
+      <div class="payment-reference">
+        <div>
+          <span>当前账期</span>
+          <strong v-if="billing.period === 'free'">免费</strong>
+          <strong v-else-if="billing.amount_minor">
+            {{ money(billing.amount_minor, billing.currency) }} {{ billing.currency }}
+          </strong>
+          <strong v-else>费用待补充</strong>
+          <small v-if="billing.period !== 'free'">{{ periods[billing.period].label }}{{ billing.auto_renew ? " · 自动续费" : "" }}</small>
+        </div>
+        <div>
+          <span>上次实付</span>
+          <template v-if="latest">
+            <strong>{{ money(latest.amount_minor, latest.currency) }} {{ latest.currency }}</strong>
+            <time :datetime="latest.paid_on">{{ latest.paid_on }}</time>
+          </template>
+          <small v-else>暂无付款记录</small>
+        </div>
       </div>
-      <div>
-        <span>上次实付</span>
-        <template v-if="latest">
-          <strong>{{ money(latest.amount_minor, latest.currency) }} {{ latest.currency }}</strong>
-          <time :datetime="latest.paid_on">{{ latest.paid_on }}</time>
-        </template>
-        <small v-else>暂无付款记录</small>
+      <p v-if="billing.period === 'usage'" class="usage-note">按量计费的月预算仅供参考，请按账单填写实付金额。</p>
+      <p v-else-if="billing.period === 'free'" class="usage-note">免费资产只需登记实际发生的额外费用。</p>
+      <p v-if="reviewNote" class="review-note" role="status">{{ reviewNote }}</p>
+      <div class="field-grid">
+        <label>实际付款（{{ billing.currency }}）
+          <input v-model="form.amount" inputmode="decimal" required autofocus placeholder="填写实际支付金额" />
+        </label>
+        <label>付款日期
+          <input v-model="form.paid_on" type="date" required min="2000-01-01" max="2200-12-31" />
+        </label>
       </div>
-    </div>
-    <p v-if="billing.period === 'usage'" class="usage-note">按量计费的月预算仅供参考，请按账单填写实付金额。</p>
-    <p v-else-if="billing.period === 'free'" class="usage-note">免费资产只需登记实际发生的额外费用。</p>
-    <p v-if="reviewNote" class="review-note" role="status">{{ reviewNote }}</p>
-    <div class="field-grid">
-      <label>实际付款（{{ billing.currency }}）
-        <input v-model="form.amount" inputmode="decimal" required autofocus placeholder="填写实际支付金额" />
+      <div v-if="matches" class="review-warning">
+        <p role="status"><AlertTriangle :size="15" />这台服务器当天已有 {{ matches }} 笔同币种、同金额的付款。</p>
+        <label><input type="checkbox" v-model="confirmed" required />已核对，这是另一笔付款</label>
+      </div>
+      <PaymentSchedule v-model:due="form.next_due_on" v-model:expiry="form.expires_on"
+        :billing="billing" :today="serviceDate" />
+      <label class="payment-note-field">付款备注 <small>选填</small>
+        <input v-model="form.note" maxlength="2000" placeholder="例如：年付续费、优惠信息" />
       </label>
-      <label>付款日期
-        <input v-model="form.paid_on" type="date" required min="2000-01-01" max="2200-12-31" />
-      </label>
-    </div>
-    <div v-if="matches" class="review-warning">
-      <p role="status"><AlertTriangle :size="15" />这台服务器当天已有 {{ matches }} 笔同币种、同金额的付款。</p>
-      <label><input type="checkbox" v-model="confirmed" required />已核对，这是另一笔付款</label>
-    </div>
-    <PaymentSchedule v-model:due="form.next_due_on" v-model:expiry="form.expires_on"
-      :billing="billing" :today="serviceDate" />
-    <label class="payment-note-field">付款备注 <small>选填</small>
-      <input v-model="form.note" maxlength="2000" placeholder="例如：年付续费、优惠信息" />
-    </label>
-    <p v-if="reviewRequired" class="error-box" role="alert">
-      {{ refreshError ? "重新载入失败，" + refreshError : reviewRequired }}
-    </p>
-    <p v-else-if="error" class="error-box" role="alert">{{ error }}</p>
-    <footer class="form-footer">
-      <button type="button" class="button secondary" :disabled="busy" @click="emit('cancel')">取消</button>
-      <button v-if="reviewRequired" type="button" class="button primary" :disabled="refreshing" @click="emit('refresh')">
-        <RefreshCw :size="14" />{{ refreshing ? '正在载入…' : '重新载入账期' }}
-      </button>
-      <button v-else class="button primary" :disabled="busy || (matches > 0 && !confirmed)">{{ busy ? '正在保存…' : '保存付款记录' }}</button>
-    </footer>
-  </form>
+      <p v-if="reviewRequired" class="error-box" role="alert">
+        {{ refreshError ? "重新载入失败，" + refreshError : reviewRequired }}
+      </p>
+      <p v-else-if="error" class="error-box" role="alert">{{ error }}</p>
+      <footer class="form-footer">
+        <button type="button" class="button secondary" :disabled="busy" @click="cancel">取消</button>
+        <button v-if="reviewRequired" type="button" class="button primary" :disabled="refreshing" @click="emit('refresh')">
+          <RefreshCw :size="14" />{{ refreshing ? '正在载入…' : '重新载入账期' }}
+        </button>
+        <button v-else class="button primary" :disabled="busy || (matches > 0 && !confirmed)">{{ busy ? '正在保存…' : '保存付款记录' }}</button>
+      </footer>
+    </form>
+  </FormModal>
 </template>
 
 <style scoped>

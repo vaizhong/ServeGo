@@ -28,8 +28,10 @@
 
 <picture>
   <source media="(max-width: 520px)" srcset="docs/images/mobile.png" />
-  <img src="docs/images/inventory.png" alt="ServeGo 资产清单，按日期显示每台 VPS 的费用和待办" />
+  <img src="docs/images/inventory.png" alt="ServeGo 资产清单，按日期查看每台 VPS 的月均费用、付款日和到期日，并直接登记付款" />
 </picture>
+
+上图为 `main` 开发版。[试用新版资产页](#inventory-preview) · [从源码运行](#source)。下方安装包和一键部署仍使用 `v0.1.0-rc.2`。
 
 <a name="download"></a>
 
@@ -140,6 +142,24 @@
 
 ServeGo 不执行远程命令，也不会替你向服务商付款。
 
+<a name="inventory-preview"></a>
+
+<details>
+<summary>开发版 · 找到一台服务器并核对续费</summary>
+
+从 `main` 分支[启动本机试用](#source)，在「服务器资产」里试试以下操作。
+
+1. 按 <kbd>/</kbd> 聚焦搜索，输入 `东京 Northstar`。空格分隔的关键词需要全部匹配，顺序不限。只剩一台时按 <kbd>Enter</kbd> 查看详情。按 <kbd>Esc</kbd> 关闭详情，回到搜索框后再按一次清空搜索。
+2. 搜索 `2001:db8::10`，点列表中的地址即可复制这条 IPv6。点旁边的 `+1` 可以查看同一台机器的其他地址。
+3. 选「近期」查看已逾期及未来 30 天内的付款或到期事项。同一台机器只计一次。还可按服务商、地区和付款周期缩小范围。预算按所有匹配页中的在用资产分币种汇总，CSV 包含所有匹配页。
+4. 在列表直接点「登记付款」，或先打开详情对照两个日期。示例中 `edge-tokyo` 应在 12 月 29 日付款，服务到次年 1 月 2 日才结束。
+
+![服务器详情并排显示下次付款日和实际到期日，下方列出两个地址、硬件配置和付款记录](docs/images/server-detail.png)
+
+编辑服务器时可预览月均费用和预计年费。两种日期相同时，可用「到期日同付款日」填入一次，之后仍可分别修改。关闭有改动的资产或付款表单时，可以选择继续编辑。
+
+</details>
+
 <details>
 <summary>在续费月历上核对计划和实付</summary>
 
@@ -162,7 +182,7 @@ ServeGo 不执行远程命令，也不会替你向服务商付款。
 
 ![导入预览中检查三台服务器的币种和日期](docs/images/transfer.png)
 
-<img src="docs/images/mobile.png" alt="手机上的资产清单" width="320" />
+<img src="docs/images/mobile.png" alt="开发版手机资产清单，可直接复制地址和登记付款" width="320" />
 
 </details>
 

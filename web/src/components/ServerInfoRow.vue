@@ -10,15 +10,16 @@ defineProps<{ label: string; hint?: string }>();
 <style scoped>
 .information-row {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 78px minmax(0, 1fr);
   align-items: baseline;
-  gap: 16px;
-  padding: 5px 0;
+  gap: 12px;
+  padding: 3px 0;
   font-size: 13px;
   line-height: 1.65;
 }
 dt {
-  color: #6b7280;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .information-hint {
   display: block;
@@ -30,18 +31,15 @@ dt {
 }
 dd {
   margin: 0;
-  color: #171c24;
-  text-align: right;
+  color: #20333e;
   overflow-wrap: anywhere;
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 600px) {
   .information-row {
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 12px;
-    padding: 5px 0;
-    font-size: 13px;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 10px;
   }
 }
 </style>

@@ -1,5 +1,6 @@
 import type { ServerInput } from "./models";
 import { periods } from "./format.ts";
+import { annualBudget } from "./serverBilling.ts";
 
 export function hasMissingPrice(server: ServerInput): boolean {
   return server.billing.period !== "free" && server.billing.amount_minor === 0;
@@ -24,7 +25,7 @@ export function portfolioCosts(servers: ServerInput[]): PortfolioCosts {
   for (const server of active) {
     if (server.billing.period === "free") { free++; continue; }
     if (hasMissingPrice(server)) { missing++; continue; }
-    const annual = server.billing.amount_minor * (12 / periods[server.billing.period].months);
+    const annual = annualBudget(server.billing.amount_minor, server.billing.period);
     totals.set(server.billing.currency, (totals.get(server.billing.currency) || 0) + annual);
   }
   const budgets = [...totals].sort(([a], [b]) => a.localeCompare(b))

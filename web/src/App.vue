@@ -10,6 +10,7 @@ import {
   watch,
 } from "vue";
 import {
+  AlertCircle,
   Bell,
   BellRing,
   Check,
@@ -22,11 +23,10 @@ import {
   Server as ServerIcon,
   Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Wallet,
-  X,
   RefreshCw,
 } from "@lucide/vue";
+import { useFeedback } from "./useFeedback";
 import { getSession, message, request, setVerification } from "./api";
 import { providerRegion } from "./format";
 import { paymentPeriodLabel, paymentsInPeriod, paymentTotals } from "./paymentPresentation";
@@ -42,10 +42,11 @@ import BillingView from "./components/BillingView.vue";
 import RemindersView from "./components/RemindersView.vue";
 import CalendarExport from "./components/CalendarExport.vue";
 import PortfolioSummary from "./components/PortfolioSummary.vue";
+import AssetToolbar from "./components/AssetToolbar.vue";
 import AssetTable from "./components/AssetTable.vue";
 import InventoryTransfer from "./components/InventoryTransfer.vue";
 import TablePager from "./components/TablePager.vue";
-import { selectServers, type ServerSort } from "./serverList";
+import { hasFilters, initialFilters, nextServerEvents, selectServers, type ServerSort } from "./serverList";
 import { readLocation, type SettingsSection } from "./navigation";
 
 const session = ref<Session>();
@@ -55,7 +56,7 @@ const loading = ref(false);
 const checkingReminders = ref(false);
 const loaded = ref(false);
 const error = ref("");
-const toast = ref("");
+const { notice: toast, notify, copy } = useFeedback();
 const servers = ref<Server[]>([]);
 const payments = ref<Payment[]>([]);
 const reminderData = ref<ReminderData>({ events: [], deliveries: [] });
@@ -64,11 +65,7 @@ const settingsSection = ref<SettingsSection>("notifications");
 const reminderMonth = ref("");
 const billingPeriod = ref("");
 const authError = ref("");
-const query = ref("");
-const statusFilter = ref("active");
-const providerFilter = ref("");
-const dueFilter = ref(false);
-const missingPriceOnly = ref(false);
+const assetFilters = ref(initialFilters());
 const assetPanel = ref<HTMLElement>();
 const assetPage = ref(1);
 const assetSort = ref<ServerSort>({ key: "date", direction: "asc" });
@@ -87,7 +84,6 @@ const verificationPassword = ref("");
 const verificationError = ref("");
 const verificationBusy = ref(false);
 let resolveVerification: ((value: boolean) => void) | undefined;
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 const titles: Record<string, { title: string; subtitle: string }> = {
   assets: { title: "服务器资产", subtitle: "配置、凭据和续费，一处管理。" },
@@ -98,32 +94,25 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   reminders: { title: "续费提醒", subtitle: "核对待办，按月查看付款与到期日。" },
   settings: { title: "系统设置", subtitle: "管理通知、安全和数据备份。" },
 };
-const upcoming = computed(() =>
-  reminderData.value.events.filter((e) => e.days <= 30),
+const nextEvents = computed(() => nextServerEvents(reminderData.value.events));
+const dueCount = computed(() =>
+  [...nextEvents.value.values()].filter((e) => e.days <= 30).length,
 );
-const dueServers = computed(
-  () => new Set(upcoming.value.map((e) => e.server_id)),
+const providerCount = computed(() => new Set(
+  servers.value.filter((s) => s.status === "active" && s.provider).map((s) => s.provider),
+).size);
+const inventory = computed(() =>
+  selectServers(servers.value, nextEvents.value, assetFilters.value, assetSort.value),
 );
-const providers = computed(() =>
-  [...new Set(servers.value.map((s) => s.provider).filter(Boolean))].sort(),
-);
-const filtered = computed(() =>
-  selectServers(servers.value, reminderData.value.events, {
-    query: query.value,
-    status: statusFilter.value,
-    provider: providerFilter.value,
-    dueOnly: dueFilter.value,
-    missingPriceOnly: missingPriceOnly.value,
-    sort: assetSort.value,
-  }),
-);
+const filtered = computed(() => inventory.value.rows);
+const pageSize = 10;
 const visibleAssets = computed(() =>
-  filtered.value.slice((assetPage.value - 1) * 10, assetPage.value * 10),
+  filtered.value.slice((assetPage.value - 1) * pageSize, assetPage.value * pageSize),
 );
-watch(
-  [query, statusFilter, providerFilter, dueFilter, missingPriceOnly, assetSort, () => servers.value.length],
-  () => { assetPage.value = 1; },
-);
+watch([assetFilters, assetSort], () => { assetPage.value = 1; });
+watch(() => filtered.value.length, (total) => {
+  assetPage.value = Math.min(assetPage.value, Math.max(1, Math.ceil(total / pageSize)));
+});
 function sortAssets(key: ServerSort["key"]) {
   assetSort.value = {
     key,
@@ -132,7 +121,12 @@ function sortAssets(key: ServerSort["key"]) {
   };
 }
 const costs = computed(() => portfolioCosts(servers.value));
-const pricesComplete = computed(() => missingPriceOnly.value && costs.value.missing === 0);
+const summaryIsFiltered = computed(() => view.value === "assets" && hasFilters(assetFilters.value));
+const summaryServers = computed(() => summaryIsFiltered.value ? filtered.value : servers.value);
+const summaryCosts = computed(() => summaryIsFiltered.value ? portfolioCosts(filtered.value) : costs.value);
+const pricesComplete = computed(() =>
+  assetFilters.value.missingPriceOnly && assetFilters.value.status === "active" && costs.value.missing === 0,
+);
 const paidTotals = computed(() => paymentTotals(paymentsInPeriod(payments.value, billingPeriod.value)));
 
 function hashChange() {
@@ -160,11 +154,6 @@ watch([view, settingsSection, reminderMonth, billingPeriod], () => {
   finishVerification(false);
   void nextTick(() => window.scrollTo({ top: 0, behavior: "instant" }));
 });
-function notify(text: string) {
-  toast.value = text;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toast.value = ""), 3500);
-}
 async function load() {
   loading.value = true;
   error.value = "";
@@ -278,21 +267,19 @@ function openPayment(id: string) {
 }
 async function paymentSaved() {
   payingID.value = "";
-  if (serverDetail.value) serverDetail.value.showPaymentSaved();
+  if (serverDetail.value) serverDetail.value.showSaved("付款记录已保存");
   else notify("付款记录已保存");
   await load();
 }
 function resetFilters() {
-  query.value = "";
-  providerFilter.value = "";
-  statusFilter.value = "active";
-  dueFilter.value = false;
-  missingPriceOnly.value = false;
+  assetFilters.value = initialFilters();
 }
 async function showAssetSubset(kind: "due" | "missing_price") {
-  resetFilters();
-  dueFilter.value = kind === "due";
-  missingPriceOnly.value = kind === "missing_price";
+  assetFilters.value = {
+    ...initialFilters(),
+    date: kind === "due" ? "due" : "all",
+    missingPriceOnly: kind === "missing_price",
+  };
   if (view.value !== "assets") {
     window.location.hash = "#assets";
     return;
@@ -308,7 +295,7 @@ function createServer() {
 async function imported(count: number, archived: boolean) {
   transferOpen.value = false;
   resetFilters();
-  if (archived) statusFilter.value = "";
+  if (archived) assetFilters.value.status = "";
   await load();
   notify(`已导入 ${count} 台服务器`);
 }
@@ -325,15 +312,8 @@ async function saved(server: Server) {
   formOpen.value = false;
   await load();
   openServer(server.id);
-  notify("服务器信息已保存");
-}
-async function copyIP(value: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-    notify("IP 地址已复制");
-  } catch {
-    error.value = "浏览器不允许访问剪贴板，请手动选择复制";
-  }
+  await nextTick();
+  serverDetail.value?.showSaved("服务器信息已保存");
 }
 async function checkReminders() {
   checkingReminders.value = true;
@@ -357,7 +337,6 @@ onMounted(() => {
   void boot();
 });
 onBeforeUnmount(() => {
-  clearTimeout(toastTimer);
   clearTimeout(idleTimer);
   window.removeEventListener("hashchange", hashChange);
   window.removeEventListener("session-expired", expired);
@@ -382,29 +361,37 @@ onBeforeUnmount(() => {
         ><img class="brand-mark" src="/servego.svg" alt="" /><strong>ServeGo<span>服务器续费台账</span></strong></a
       >
       <div class="nav-label">工作空间</div>
-      <nav>
+      <nav aria-label="工作空间">
         <a
           href="#assets"
           aria-label="服务器资产"
+          title="服务器资产"
+          :aria-current="view === 'assets' ? 'page' : undefined"
           :class="{ active: view === 'assets' }"
           ><LayoutGrid :size="19" /><span>服务器资产</span
           ><small>{{ servers.length }}</small></a
         ><a
           href="#billing"
           aria-label="费用与账单"
+          title="费用与账单"
+          :aria-current="view === 'billing' ? 'page' : undefined"
           :class="{ active: view === 'billing' }"
           ><Wallet :size="19" /><span>费用与账单</span></a
         ><a
           href="#reminders"
           aria-label="续费提醒"
+          title="续费提醒"
+          :aria-current="view === 'reminders' ? 'page' : undefined"
           :class="{ active: view === 'reminders' }"
           ><BellRing :size="19" /><span>续费提醒</span
-          ><small v-if="dueServers.size" class="nav-badge">{{
-            dueServers.size
+          ><small v-if="dueCount" class="nav-badge">{{
+            dueCount
           }}</small></a
         ><a
           href="#settings"
           aria-label="系统设置"
+          title="系统设置"
+          :aria-current="view === 'settings' ? 'page' : undefined"
           :class="{ active: view === 'settings' }"
           ><Settings2 :size="19" /><span>系统设置</span></a
         >
@@ -435,7 +422,7 @@ onBeforeUnmount(() => {
             href="#reminders"
             class="icon-button notification-button"
             aria-label="查看续费提醒"
-            ><Bell :size="18" /><i v-if="dueServers.size"></i></a
+            ><Bell :size="18" /><i v-if="dueCount"></i></a
           ><span class="topbar-divider"></span
           ><span class="user-avatar" :title="session.username">{{
             session.username?.slice(0, 1).toUpperCase()
@@ -452,8 +439,7 @@ onBeforeUnmount(() => {
             <h1>{{ titles[view].title }}</h1>
             <p v-if="view === 'assets'" class="asset-overview">
               <span>{{ costs.active }} 台在用</span>
-              <button v-if="dueServers.size" @click="showAssetSubset('due')">{{ dueServers.size }} 台近期需处理</button>
-              <span v-else>近期无续费待办</span>
+              <span v-if="providerCount" class="provider-count">{{ providerCount }} 家服务商</span>
               <button v-if="costs.missing" @click="showAssetSubset('missing_price')">{{ costs.missing }} 台费用待补充</button>
             </p>
             <p v-else>{{ titles[view].subtitle }}</p>
@@ -492,68 +478,28 @@ onBeforeUnmount(() => {
 
         <template v-if="loaded && view === 'assets'">
           <section ref="assetPanel" class="panel assets-panel">
-            <div v-if="servers.length" class="table-toolbar assets-toolbar">
-              <label class="search-box"
-                ><Search :size="17" /><input
-                  v-model="query"
-                  placeholder="搜索名称、IP、服务商或标签…"
-                  aria-label="搜索服务器" /><button
-                  v-if="query"
-                  class="icon-button"
-                  aria-label="清除搜索"
-                  @click="query = ''"
-                >
-                  <X :size="14" /></button
-              ></label>
-              <select v-model="assetSort" class="asset-mobile-sort" aria-label="资产排序">
-                <option :value="{ key: 'date', direction: 'asc' }">日期近到远</option>
-                <option :value="{ key: 'date', direction: 'desc' }">日期远到近</option>
-                <option :value="{ key: 'name', direction: 'asc' }">名称正序</option>
-                <option :value="{ key: 'name', direction: 'desc' }">名称倒序</option>
-              </select>
-              <div class="table-filters">
-                <select v-model="providerFilter" aria-label="筛选服务商">
-                  <option value="">所有服务商</option>
-                  <option
-                    v-for="provider in providers"
-                    :key="provider"
-                    :value="provider"
-                  >
-                    {{ provider }}
-                  </option></select
-                ><select v-model="statusFilter" aria-label="筛选资产状态">
-                  <option value="active">使用中</option>
-                  <option value="archived">已归档</option>
-                  <option value="">所有状态</option></select
-                ><button
-                  :class="['filter-button', { selected: dueFilter }]"
-                  :aria-pressed="dueFilter"
-                  @click="dueFilter = !dueFilter"
-                >
-                  <SlidersHorizontal :size="15" />近期到期
-                </button>
-                <button
-                  class="icon-button"
-                  aria-label="刷新资产"
-                  title="刷新资产"
-                  :disabled="loading"
-                  @click="load"
-                >
-                  <RefreshCw :size="15" :class="{ spin: loading }" />
-                </button>
-              </div>
-            </div>
-            <div v-if="missingPriceOnly" class="asset-filter-context">
-              <span>仅看费用待补充</span><button class="text-button" @click="missingPriceOnly = false">取消筛选</button>
-            </div>
+            <AssetToolbar
+              v-if="servers.length"
+              v-model="assetFilters"
+              v-model:sort="assetSort"
+              :servers="servers"
+              :counts="inventory.counts"
+              :matched="filtered.length"
+              :loading="loading"
+              @refresh="load"
+              @reset="resetFilters"
+              @open-only="openServer(filtered[0].id)"
+            />
             <AssetTable
               v-if="filtered.length"
               :servers="visibleAssets"
-              :events="reminderData.events"
+              :next-events="nextEvents"
+              :query="assetFilters.query"
               :sort="assetSort"
               @sort="sortAssets"
               @open="openServer"
-              @copy="copyIP"
+              @copy="copy($event, '地址已复制')"
+              @pay="openPayment"
             />
             <div v-else-if="servers.length" :class="['no-results', { 'is-complete': pricesComplete }]">
               <Check v-if="pricesComplete" :size="24" /><Search v-else :size="22" />
@@ -572,32 +518,21 @@ onBeforeUnmount(() => {
                 <button class="button secondary" @click="transferOpen = true"><FileSpreadsheet :size="16" />导入 CSV</button>
               </div>
             </div>
-            <TablePager v-if="filtered.length" v-model:page="assetPage" :total="filtered.length">
-              <span>{{ (assetPage - 1) * 10 + 1 }}–{{ Math.min(assetPage * 10, filtered.length) }} / {{ filtered.length }} 台</span>
-              <button
-                v-if="
-                  query ||
-                  providerFilter ||
-                  dueFilter ||
-                  missingPriceOnly ||
-                  statusFilter !== 'active'
-                "
-                class="text-button"
-                @click="resetFilters"
-              >
-                重置筛选
-              </button>
+            <TablePager v-if="filtered.length" v-model:page="assetPage" :page-size="pageSize" :total="filtered.length">
+              <span v-if="filtered.length <= pageSize">共 {{ filtered.length }} 台</span>
+              <span v-else>{{ (assetPage - 1) * pageSize + 1 }}–{{ Math.min(assetPage * pageSize, filtered.length) }} / {{ filtered.length }} 台</span>
             </TablePager>
           </section>
         </template>
         <PortfolioSummary
-          v-if="loaded && (servers.length > 0 || payments.length > 0) && (view === 'assets' || view === 'billing')"
+          v-if="loaded && ((view === 'assets' && summaryServers.length) || (view === 'billing' && (servers.length || payments.length)))"
           :view="view"
-          :costs="costs"
-          :due="dueServers.size"
+          :filtered="summaryIsFiltered"
+          :costs="summaryCosts"
+          :due="dueCount"
           :paid-label="paymentPeriodLabel(billingPeriod)"
           :paid-totals="paidTotals"
-          :servers="servers"
+          :servers="summaryServers"
           @due="showAssetSubset('due')"
           @missing="showAssetSubset('missing_price')"
         />
@@ -640,54 +575,42 @@ onBeforeUnmount(() => {
         />
       </main>
     </div>
-    <div v-if="toast" class="toast" role="status">
-      <Check :size="17" />{{ toast }}
+    <div v-if="toast" class="toast" :class="{ failed: toast.failed }" :role="toast.failed ? 'alert' : 'status'">
+      <component :is="toast.failed ? AlertCircle : Check" :size="17" />{{ toast.text }}
     </div>
     <InventoryTransfer v-if="transferOpen" :filtered="filtered" :total="servers.length"
       :timezone="session.timezone" @close="transferOpen = false" @imported="imported" />
-    <Modal
-      v-if="formOpen"
-      :title="editing ? '编辑服务器' : '添加服务器'"
-      subtitle=""
-      :dismiss-on-backdrop="false"
-      wide
-      @close="cancelServerForm"
-      ><ServerForm :server="editing" @saved="saved" @cancel="cancelServerForm"
-    /></Modal>
+    <ServerForm v-if="formOpen" :server="editing" @saved="saved" @cancel="cancelServerForm" />
     <Modal
       v-if="selected"
+      class="server-dialog"
       :title="selected.name"
-      subtitle=""
+      :subtitle="providerRegion(selected)"
       wide
       @close="selectedID = ''"
       ><ServerDetail
         ref="serverDetail"
         :key="selected.id"
         :server="selected"
+        :events="reminderData.events.filter((event) => event.server_id === selectedID)"
         :demo="session.demo"
         :payments="payments"
         @changed="load"
         @edit="editServer"
         @pay="openPayment(selected.id)"
     /></Modal>
-    <Modal
+    <PaymentForm
       v-if="payingServer"
-      class="payment-dialog"
-      title="登记付款"
-      :subtitle="[payingServer.name, providerRegion(payingServer)].filter(Boolean).join(' · ')"
-      :dismiss-on-backdrop="false"
-      @close="payingID = ''"
-      ><PaymentForm
-        :key="payingServer.id"
-        :server="payingServer"
-        :payments="payments"
-        :refreshing="loading"
-        :refresh-error="error"
-        @refresh="load"
-        :timezone="session.timezone"
-        @saved="paymentSaved"
-        @cancel="payingID = ''"
-    /></Modal>
+      :key="payingServer.id"
+      :server="payingServer"
+      :payments="payments"
+      :refreshing="loading"
+      :refresh-error="error"
+      :timezone="session.timezone"
+      @refresh="load"
+      @saved="paymentSaved"
+      @cancel="payingID = ''"
+    />
     <Modal
       v-if="verificationOpen"
       title="验证你的身份"

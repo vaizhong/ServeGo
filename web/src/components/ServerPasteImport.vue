@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, nextTick, ref, useId, useTemplateRef } from "vue";
 import { ArrowDownToLine, ChevronRight, ClipboardPaste, X } from "@lucide/vue";
 import {
   editableAssetText,
@@ -16,13 +16,21 @@ const source = ref("");
 const result = ref<RecognizedServer>();
 const error = ref("");
 const inputId = useId();
+const input = useTemplateRef("input");
 const recalled = ref(false);
-function show() {
+const hasChanges = computed(() =>
+  open.value && !!source.value.trim() && source.value !== props.currentText,
+);
+defineExpose({ hasChanges });
+async function show() {
   source.value = props.currentText;
   recalled.value = source.value !== "";
   result.value = undefined;
   error.value = "";
   open.value = true;
+  await nextTick();
+  input.value?.focus();
+  input.value?.select();
 }
 const preview = computed(() => {
   if (!result.value) return [];
@@ -137,6 +145,7 @@ function apply() {
       >
       <textarea
         v-if="!result"
+        ref="input"
         :id="inputId"
         v-model="source"
         rows="5"

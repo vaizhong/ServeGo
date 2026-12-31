@@ -5,6 +5,7 @@ import type { Server } from "../models";
 import { regionalCosts, type PortfolioCosts } from "../serverPresentation";
 const props = defineProps<{
   view: string;
+  filtered: boolean;
   costs: PortfolioCosts;
   due: number;
   paidLabel: string;
@@ -26,9 +27,10 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
 <template>
   <section :class="['portfolio-summary', { 'has-regions': regions.length > 0 }]" aria-label="服务器成本统计">
     <header class="summary-heading">
-      <span>服务器成本统计</span
-      ><button
-        v-if="view === 'assets' && due"
+      <span>{{ filtered ? '筛选结果成本' : '服务器成本统计' }}</span>
+      <small v-if="filtered">仅在用资产计入预算</small>
+      <button
+        v-else-if="view === 'assets' && due"
         class="summary-due"
         @click="emit('due')"
       >
@@ -88,7 +90,8 @@ const emptyBudgetLabel = computed(() => props.costs.state === "free" ? "免费" 
       </div>
     </div>
     <footer v-if="costs.missing" class="summary-incomplete">
-      <button @click="emit('missing')">{{ costs.missing }} 台费用待补充 <span aria-hidden="true">→</span></button>
+      <strong v-if="filtered">{{ costs.missing }} 台费用待补充</strong>
+      <button v-else @click="emit('missing')">{{ costs.missing }} 台费用待补充 <span aria-hidden="true">→</span></button>
       <span>{{ costs.budgets.length ? '这些资产尚未计入预算' : '填写费用后自动汇总预算' }}</span>
     </footer>
   </section>
