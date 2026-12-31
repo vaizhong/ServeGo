@@ -1,6 +1,6 @@
 # ServeGo 发行手册
 
-代码版本由 Git 标签确定，格式为 `v主版本.次版本.补丁版本`，候选版本追加 `-rc.序号`。例如 `v0.1.0-rc.2`。直接从开发目录运行时显示 `dev`。
+代码版本由 Git 标签确定，格式为 `v主版本.次版本.补丁版本`，候选版本追加 `-rc.序号`。例如 `v0.1.0-rc.3`。直接从开发目录运行时显示 `dev`。
 
 ## 收到发行包后
 
@@ -17,13 +17,13 @@
 
 ```sh
 # Linux
-sha256sum servego_0.1.0-rc.2_linux_amd64.tar.gz
+sha256sum servego_0.1.0-rc.3_linux_amd64.tar.gz
 # macOS
-shasum -a 256 servego_0.1.0-rc.2_darwin_arm64.tar.gz
+shasum -a 256 servego_0.1.0-rc.3_darwin_arm64.tar.gz
 ```
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\servego_0.1.0-rc.2_windows_amd64.zip
+Get-FileHash -Algorithm SHA256 .\servego_0.1.0-rc.3_windows_amd64.zip
 ```
 
 将输出与清单中同名文件的摘要逐字对照。校验和可帮助发现损坏，不能独立证明发布者身份。当前流水线没有配置可执行文件签名或 macOS 公证。遇到系统安全提示时，应先确认来源或自行从审阅过的源码编译。
@@ -46,7 +46,7 @@ goreleaser check
 - 日常修改按[贡献指南](../CONTRIBUTING.md)验证涉及的模块。打包演练可使用 `goreleaser release --snapshot --skip=publish --parallelism=2`。请使用空的 `dist/` 输出目录，避免混入旧包。
 - 生成正式候选包前，更新[变更记录](../CHANGELOG.md)和影响到的文档，确认 `git status --short` 为空。候选标签应指向已审阅的提交。用 `git describe --tags --exact-match` 检查标签。
 - 在标签提交上运行一次 `npm test --prefix web` 和 `go test ./...`。验证通过后运行 `goreleaser release --skip=publish --parallelism=2`。输出位于 `dist/`。在 Linux x64 上运行 `bash scripts/check-release.sh`，逐包比对附带文档、样例和源文件清单，并试运行 Linux x64 程序。
-- Docker 镜像独立构建。例如 `docker build --build-arg VERSION=v0.1.0-rc.2 -t servego:0.1.0-rc.2 .`。未带版本参数的本地构建显示 `dev`。
+- Docker 镜像独立构建。例如 `docker build --build-arg VERSION=v0.1.0-rc.3 -t servego:0.1.0-rc.3 .`。未带版本参数的本地构建显示 `dev`。
 
 ## 发布前复核
 

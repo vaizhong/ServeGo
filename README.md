@@ -31,23 +31,23 @@
   <img src="docs/images/inventory.png" alt="ServeGo 资产清单，按日期查看每台 VPS 的月均费用、付款日和到期日，并直接登记付款" />
 </picture>
 
-上图为 `main` 开发版。[试用新版资产页](#inventory-preview) · [从源码运行](#source)。下方安装包和一键部署仍使用 `v0.1.0-rc.2`。
+**RC3 新增**　组合搜索、按筛选结果核对预算，以及从资产列表直接登记付款。[查看使用示例](#inventory-preview) · [本机试用](#demo)
 
 <a name="download"></a>
 
 ## 各平台下载
 
-[v0.1.0-rc.2 · 预发布版](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.2) · [源码与 Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/SHA256SUMS) · [全部版本](https://github.com/vaizhong/ServeGo/releases)
+[v0.1.0-rc.3 · 预发布版](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.3) · [源码与 Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/SHA256SUMS) · [全部版本](https://github.com/vaizhong/ServeGo/releases)
 
 | 平台 | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_windows_amd64.zip) | — |
-| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_linux_arm64.tar.gz) |
-| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_darwin_arm64.tar.gz) |
+| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_windows_amd64.zip) | — |
+| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_linux_arm64.tar.gz) |
+| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_darwin_arm64.tar.gz) |
 
 各平台包内含可执行文件、示例 CSV 和使用手册。解压前请[核对 SHA-256](docs/releasing.md)。程序尚未签名，macOS 包未做公证或实机验证。
 
-**从 RC1 升级**　先[备份并核对原始密钥](docs/deployment.md#升级与回退)。单文件部署请停服后替换可执行文件，保留原有工作目录和启动参数。Docker 用户见[升级步骤](#docker-upgrade)。RC2 没有新增数据库迁移，已有实例无需再次运行 `init`。
+**从 RC1 或 RC2 升级**　先[备份并核对原始密钥](docs/deployment.md#升级与回退)。单文件部署请停服后替换可执行文件，保留原有工作目录和启动参数。Docker 用户见[升级步骤](#docker-upgrade)。RC3 没有新增数据库迁移，已有实例无需再次运行 `init`。
 
 <a name="demo"></a>
 
@@ -67,7 +67,7 @@
 
 ## Docker 一键部署
 
-**首次安装**会在本机从 `v0.1.0-rc.2` 源码构建镜像，创建一份可持久保存的单管理员台账。宿主机只需 Git、Bash 和支持 `docker compose up --wait` 的 Docker Compose，无需安装 Go 和 Node.js。
+**首次安装**会在本机从 `v0.1.0-rc.3` 源码构建镜像，创建一份可持久保存的单管理员台账。宿主机只需 Git、Bash 和支持 `docker compose up --wait` 的 Docker Compose，无需安装 Go 和 Node.js。
 
 1. 在宿主机上准备受信任的私网 HTTPS 入口，将请求反向代理到 `http://127.0.0.1:18880`。只想在本机体验时可先用[试用模式](#demo)。
 2. 在可写且没有 `servego` 子目录的位置，**将下面整段复制到 Bash**。出现 `HTTPS URL >` 时输入浏览器实际访问的地址，例如 `https://vps.example.net`。若有非默认端口请带上端口，不要带路径或末尾斜杠。
@@ -75,7 +75,7 @@
 ```bash
 (
   set -e
-  version=v0.1.0-rc.2
+  version=v0.1.0-rc.3
   read -rp 'HTTPS URL > ' origin
   [[ $origin =~ ^https://[^/[:space:]?#@]+$ ]] || { echo 'Expected https://host[:port]'; exit 1; }
 
@@ -97,14 +97,14 @@
 <a name="docker-upgrade"></a>
 
 <details>
-<summary>从 RC1 升级已有的 Docker 实例</summary>
+<summary>从 RC1 或 RC2 升级已有的 Docker 实例</summary>
 
 如果最初使用上方 Git 克隆方式部署，先完成备份，再在原来的 `servego` 仓库目录中执行。保留 `.env`、数据目录和密钥目录。服务会在新镜像构建完成后重启。
 
 ```bash
 (
   set -e
-  version=v0.1.0-rc.2
+  version=v0.1.0-rc.3
   git fetch --depth 1 origin tag "$version"
   git checkout --detach "$version"
   docker compose build --build-arg VERSION="$version" servego
@@ -113,7 +113,7 @@
 )
 ```
 
-确认输出包含 `v0.1.0-rc.2`，登录后核对资产、账单和续费日期。
+确认输出包含 `v0.1.0-rc.3`，登录后核对资产、账单和续费日期。
 
 </details>
 
@@ -145,9 +145,9 @@ ServeGo 不执行远程命令，也不会替你向服务商付款。
 <a name="inventory-preview"></a>
 
 <details>
-<summary>开发版 · 找到一台服务器并核对续费</summary>
+<summary>RC3 · 找到一台服务器并核对续费</summary>
 
-从 `main` 分支[启动本机试用](#source)，在「服务器资产」里试试以下操作。
+[启动本机试用](#demo)，打开「服务器资产」。
 
 1. 按 <kbd>/</kbd> 聚焦搜索，输入 `东京 Northstar`。空格分隔的关键词需要全部匹配，顺序不限。只剩一台时按 <kbd>Enter</kbd> 查看详情。按 <kbd>Esc</kbd> 关闭详情，回到搜索框后再按一次清空搜索。
 2. 搜索 `2001:db8::10`，点列表中的地址即可复制这条 IPv6。点旁边的 `+1` 可以查看同一台机器的其他地址。
@@ -182,7 +182,7 @@ ServeGo 不执行远程命令，也不会替你向服务商付款。
 
 ![导入预览中检查三台服务器的币种和日期](docs/images/transfer.png)
 
-<img src="docs/images/mobile.png" alt="开发版手机资产清单，可直接复制地址和登记付款" width="320" />
+<img src="docs/images/mobile.png" alt="手机资产清单，可直接复制地址和登记付款" width="320" />
 
 </details>
 

@@ -31,23 +31,23 @@ One Go executable includes the Vue 3 interface and stores data locally in SQLite
   <img src="docs/images/inventory.png" alt="ServeGo inventory with monthly costs, payment or expiry dates and a payment button for each paid VPS" />
 </picture>
 
-This preview shows the `main` branch. [Explore the new inventory](#inventory-preview) · [Build from source](#source). The downloads and one-command deployment below still use `v0.1.0-rc.2`.
+**New in RC3**  Combine search terms, review budgets for filtered servers and record payments directly from inventory. [See an example](#inventory-preview) · [Try the demo](#demo)
 
 <a name="download"></a>
 
 ## Downloads
 
-[v0.1.0-rc.2 · Pre-release](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.2) · [Source + Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/SHA256SUMS) · [All releases](https://github.com/vaizhong/ServeGo/releases)
+[v0.1.0-rc.3 · Pre-release](https://github.com/vaizhong/ServeGo/releases/tag/v0.1.0-rc.3) · [Source + Docker Compose](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_source.zip) · [SHA256SUMS](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/SHA256SUMS) · [All releases](https://github.com/vaizhong/ServeGo/releases)
 
 | Platform | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_windows_amd64.zip) | — |
-| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_linux_arm64.tar.gz) |
-| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.2/servego_0.1.0-rc.2_darwin_arm64.tar.gz) |
+| Windows | [Windows x64 · ZIP](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_windows_amd64.zip) | — |
+| Linux | [Linux x64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_linux_amd64.tar.gz) | [Linux ARM64 · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_linux_arm64.tar.gz) |
+| macOS | [Intel Mac · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_darwin_amd64.tar.gz) | [Apple Silicon · tar.gz](https://github.com/vaizhong/ServeGo/releases/download/v0.1.0-rc.3/servego_0.1.0-rc.3_darwin_arm64.tar.gz) |
 
 Each archive includes the executable, a sample CSV and documentation. [Check the SHA-256 digest](docs/releasing.md) before extracting. The binaries are unsigned. The macOS builds have not been notarized or tested on a Mac.
 
-**Upgrading from RC1?** [Back up your data and verify the original key](docs/deployment.md#升级与回退). For a binary installation, stop the service, replace the executable and restart with the same working directory and flags. For Docker, follow the [upgrade steps](#docker-upgrade). RC2 adds no database migrations. Skip `init` on existing instances.
+**Upgrading from RC1 or RC2?** [Back up your data and verify the original key](docs/deployment.md#升级与回退). For a binary installation, stop the service, replace the executable and restart with the same working directory and flags. For Docker, follow the [upgrade steps](#docker-upgrade). RC3 adds no database migrations. Skip `init` on existing instances.
 
 <a name="demo"></a>
 
@@ -67,7 +67,7 @@ Open <http://127.0.0.1:18881> and sign in as `demo` with the temporary password 
 
 ## Deploy with Docker in one step
 
-**For a new installation**, the block below builds a local image from `v0.1.0-rc.2` and starts a persistent, single-admin instance. The host needs Git, Bash and Docker Compose with `docker compose up --wait` support. Docker handles Go and Node.js.
+**For a new installation**, the block below builds a local image from `v0.1.0-rc.3` and starts a persistent, single-admin instance. The host needs Git, Bash and Docker Compose with `docker compose up --wait` support. Docker handles Go and Node.js.
 
 1. Configure a trusted, private HTTPS reverse proxy on the host to forward requests to `http://127.0.0.1:18880`. To explore locally without a proxy, [try the demo](#demo).
 2. In a writable directory with no existing `servego` subdirectory, **paste the entire block into Bash**. At `HTTPS URL >` enter the address you will open in the browser, such as `https://vps.example.net`. Include any nonstandard port. Omit paths and the trailing slash.
@@ -75,7 +75,7 @@ Open <http://127.0.0.1:18881> and sign in as `demo` with the temporary password 
 ```bash
 (
   set -e
-  version=v0.1.0-rc.2
+  version=v0.1.0-rc.3
   read -rp 'HTTPS URL > ' origin
   [[ $origin =~ ^https://[^/[:space:]?#@]+$ ]] || { echo 'Expected https://host[:port]'; exit 1; }
 
@@ -97,14 +97,14 @@ Open <http://127.0.0.1:18881> and sign in as `demo` with the temporary password 
 <a name="docker-upgrade"></a>
 
 <details>
-<summary>Upgrade an existing Docker instance from RC1</summary>
+<summary>Upgrade an existing Docker instance from RC1 or RC2</summary>
 
 If you originally cloned the repository as shown above, complete your backup and run this block in the existing `servego` checkout. Keep your `.env`, data directory and keys in place. The service restarts once the new image is built.
 
 ```bash
 (
   set -e
-  version=v0.1.0-rc.2
+  version=v0.1.0-rc.3
   git fetch --depth 1 origin tag "$version"
   git checkout --detach "$version"
   docker compose build --build-arg VERSION="$version" servego
@@ -113,7 +113,7 @@ If you originally cloned the repository as shown above, complete your backup and
 )
 ```
 
-Check that the output includes `v0.1.0-rc.2`. Sign in and verify your inventory, payments and renewal dates.
+Check that the output includes `v0.1.0-rc.3`. Sign in and verify your inventory, payments and renewal dates.
 
 </details>
 
@@ -145,9 +145,9 @@ ServeGo never executes remote commands or pays providers on your behalf.
 <a name="inventory-preview"></a>
 
 <details>
-<summary>Development preview · Find a server and check its renewal</summary>
+<summary>RC3 · Find a server and check its renewal</summary>
 
-[Run the demo from source](#source) on `main` and open **Inventory (服务器资产)**.
+[Start the demo](#demo) and open **Inventory (服务器资产)**.
 
 1. Press <kbd>/</kbd> to focus search and enter `东京 Northstar`. All space-separated terms must match, in any order. Press <kbd>Enter</kbd> to open the only result. Press <kbd>Esc</kbd> to close the details, then press it again in the search box to clear the query.
 2. Search for `2001:db8::10` and click the address to copy that IPv6 address. Select `+1` to see the other addresses on the same server.
@@ -182,7 +182,7 @@ Check the provider and the last payment before saving. **Advance one cycle (顺�
 
 ![Import preview for three servers showing currencies and dates](docs/images/transfer.png)
 
-<img src="docs/images/mobile.png" alt="Mobile development preview with actions to copy an address and record a payment" width="320" />
+<img src="docs/images/mobile.png" alt="Mobile inventory with actions to copy an address and record a payment" width="320" />
 
 </details>
 
